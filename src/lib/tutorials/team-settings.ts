@@ -32,7 +32,7 @@ export const teamSettingsTutorial: TutorialDefinition = {
       title: "Spotify connection",
       target: "team-spotify",
       placement: "bottom",
-      body: "Connect or switch the team Spotify account used for imports and bingo night playback.",
+      body: "Connect or switch the team Spotify account used to import playlists.",
     },
   ],
 };

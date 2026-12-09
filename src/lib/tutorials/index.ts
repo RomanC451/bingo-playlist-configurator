@@ -14,7 +14,6 @@ import { sessionAdminTutorial } from "@/lib/tutorials/session-admin";
 import { sessionEditTutorial } from "@/lib/tutorials/session-edit";
 import { sessionsListTutorial } from "@/lib/tutorials/sessions-list";
 import { spotifyConnectTutorial } from "@/lib/tutorials/spotify-connect";
-import { spotifyDeviceTutorial } from "@/lib/tutorials/spotify-device";
 import { teamReviewsTutorial } from "@/lib/tutorials/team-reviews";
 import { teamSettingsTutorial } from "@/lib/tutorials/team-settings";
 import { teamsTutorial } from "@/lib/tutorials/teams";
@@ -44,7 +43,6 @@ export const tutorials = {
   "clip-reactions": clipReactionsTutorial,
   "edit-locks": editLocksTutorial,
   "uploaded-audio-required": uploadedAudioRequiredTutorial,
-  "spotify-device": spotifyDeviceTutorial,
 } as const satisfies Record<string, TutorialDefinition>;
 
 export type TutorialId = keyof typeof tutorials;
@@ -67,7 +65,6 @@ export const contextualTutorialIds = [
   "clip-reactions",
   "edit-locks",
   "uploaded-audio-required",
-  "spotify-device",
 ] as const satisfies readonly TutorialId[];
 
 export type ContextualTutorialId = (typeof contextualTutorialIds)[number];

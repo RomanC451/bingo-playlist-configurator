@@ -12,7 +12,7 @@ export const uploadedAudioRequiredTutorial: TutorialDefinition = {
       title: "Upload audio first",
       target: "uploaded-audio-notice",
       placement: "bottom",
-      body: "Preview, review, and Clip Guess use uploaded MP3 files. Spotify streaming is only for live bingo night playback.",
+      body: "Preview, review, Clip Guess, and live playback all use the uploaded MP3 files.",
     },
     {
       id: "upload",

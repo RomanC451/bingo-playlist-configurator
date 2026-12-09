@@ -27,7 +27,6 @@ const tutorialRequirements: Record<TutorialId, TutorialRequirement> = {
   "session-admin": "session",
   "guess-analytics": "session",
   "uploaded-audio-required": "session",
-  "spotify-device": "session",
   "track-editor": "sessionWithTracks",
   "needs-attention": "sessionWithTracks",
   "clip-reactions": "sessionWithTracks",

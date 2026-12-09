@@ -280,10 +280,6 @@ function SessionsContent() {
               ).
             </li>
             <li>
-              The app owner must have Spotify Premium. Allowlisted users also need Premium
-              in development mode.
-            </li>
-            <li>
               After adding a user, wait up to 15 minutes for Spotify to apply the change.
             </li>
             <li>

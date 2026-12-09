@@ -58,7 +58,7 @@ const features: Feature[] = [
     icon: Play,
     title: "Bingo night play session",
     description:
-      "Run the game with a dedicated play view. Audio streams through Spotify Connect to your speaker, phone, or desktop.",
+      "Run the game with a dedicated play view. Clips play from the audio files uploaded for the session.",
   },
   {
     icon: Link2,

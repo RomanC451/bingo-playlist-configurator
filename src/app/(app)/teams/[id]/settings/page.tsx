@@ -385,8 +385,8 @@ function TeamSettingsContent() {
           <section className="mt-6" data-tutorial="team-spotify">
             <h2 className="text-lg font-medium">Spotify</h2>
             <p className="mt-1 text-sm text-zinc-500">
-              One shared Spotify account for importing playlists and playback during bingo
-              night.{" "}
+              One shared Spotify account for importing playlists. Bingo night plays the
+              uploaded audio.{" "}
               {isManager
                 ? "As a team admin, you can connect or change it."
                 : "Only team admins can connect Spotify."}

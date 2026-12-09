@@ -32,3 +32,78 @@ export async function cleanupE2eUser() {
     where: { email: E2E_USER.email },
   });
 }
+
+const E2E_PLAYLIST_ID = "e2ePlaybackPlaylist01";
+
+export async function seedE2ePlaybackSession() {
+  await seedE2eUser();
+
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { email: E2E_USER.email },
+    select: { id: true },
+  });
+  const membership = await prisma.teamMember.findFirstOrThrow({
+    where: { userId: user.id },
+    select: { teamId: true },
+  });
+
+  await prisma.bingoSession.deleteMany({
+    where: { userId: user.id, spotifyPlaylistId: E2E_PLAYLIST_ID },
+  });
+
+  const uploadedAt = new Date("2026-12-09T10:00:00.000Z");
+
+  return prisma.bingoSession.create({
+    data: {
+      userId: user.id,
+      teamId: membership.teamId,
+      name: "E2E Playback",
+      spotifyPlaylistId: E2E_PLAYLIST_ID,
+      trackClips: {
+        create: [
+          {
+            position: 0,
+            spotifyTrackId: "e2e-track-no-audio",
+            trackName: "No Audio",
+            artistName: "Test Artist",
+            durationMs: 180000,
+            startMs: 0,
+            endMs: 30000,
+          },
+          {
+            position: 1,
+            spotifyTrackId: "e2e-track-uploaded",
+            trackName: "Uploaded Song",
+            artistName: "Test Artist",
+            durationMs: 180000,
+            startMs: 0,
+            endMs: 30000,
+            uploadedAudioKey: "sessions/e2e/tracks/uploaded.mp3",
+            uploadedAudioMimeType: "audio/mpeg",
+            uploadedAudioSizeBytes: 128000,
+            uploadedAudioDurationMs: 180000,
+            uploadedAudioUploadedAt: uploadedAt,
+            proposal: {
+              create: {
+                versions: {
+                  create: {
+                    startMs: 5000,
+                    endMs: 9000,
+                    createdByUserId: user.id,
+                  },
+                },
+              },
+            },
+          },
+        ],
+      },
+    },
+    select: {
+      id: true,
+      trackClips: {
+        orderBy: { position: "asc" },
+        select: { id: true, trackName: true },
+      },
+    },
+  });
+}

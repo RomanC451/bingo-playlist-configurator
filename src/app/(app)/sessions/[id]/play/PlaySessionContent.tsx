@@ -43,7 +43,7 @@ export function PlaySessionContent({ sessionId }: PlaySessionContentProps) {
       <div>
       <h1 className="text-2xl font-semibold">Live playback</h1>
       <p className="mt-1 text-sm text-zinc-500">
-        Clips auto-seek to the start point. Press Next when you are ready to advance.
+        Plays the uploaded audio for each clip. Press Next when you are ready to advance.
       </p>
       </div>
       <div className="mt-8">

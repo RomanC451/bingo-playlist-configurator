@@ -53,6 +53,7 @@ export function useClipPlayback({
   const htmlPlayer = useHtmlAudioPlayer({
     getStreamUrl,
     enabled: useUploadedAudio,
+    clipId,
     audioRevision,
   });
 

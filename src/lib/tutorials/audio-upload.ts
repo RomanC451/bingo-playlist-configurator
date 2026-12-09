@@ -11,7 +11,7 @@ export const audioUploadTutorial: TutorialDefinition = {
     {
       id: "welcome",
       title: "Why upload audio?",
-      body: "MP3 files power clip preview, team review, and Clip Guess. Spotify Connect is only used for live bingo night playback.",
+      body: "MP3 files power clip preview, team review, Clip Guess, and live bingo night playback.",
       placement: "center",
     },
     {

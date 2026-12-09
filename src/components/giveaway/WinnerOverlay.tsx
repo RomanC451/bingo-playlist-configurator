@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import confetti from "canvas-confetti";
+import bingoLogo from "../../../public/bingo.png";
+import giveawayBanner from "../../../public/bannner.png";
 import { GiveawayAvatar } from "@/components/giveaway/GiveawayAvatar";
 import {
   animationDuration,
@@ -22,8 +24,6 @@ import { cn } from "@/lib/utils";
 
 const REEL_ITEM_PX = 88;
 const SPOTLIGHT_STEPS = 36;
-const BINGO_LOGO = "/bingo.png";
-const GIVEAWAY_BANNER = "/bannner.png";
 const IG_POST_WIDTH = 1080;
 const IG_POST_HEIGHT = 1350;
 const IG_SCALE = `min(1, calc((100dvw - 2rem) / ${IG_POST_WIDTH}px), calc((100dvh - 2rem) / ${IG_POST_HEIGHT}px))`;
@@ -364,13 +364,11 @@ export function WinnerOverlay({
           className="pointer-events-none absolute inset-0 z-[15] h-full w-full"
           aria-hidden
         />
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex h-[26rem] flex-col items-center px-4 pt-2 pb-2">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex h-[34rem] flex-col items-center px-4 pt-2 pb-2">
           <div className="flex min-h-0 w-full flex-1 items-start justify-center">
             <Image
-              src={BINGO_LOGO}
+              src={bingoLogo}
               alt="Bingo Muzical"
-              width={1080}
-              height={480}
               className="h-full w-auto max-w-[96%] object-contain object-top"
               priority
             />
@@ -380,7 +378,7 @@ export function WinnerOverlay({
           </p>
         </div>
 
-        <div className="absolute inset-x-0 bottom-[22rem] top-[26rem] flex flex-col px-6">
+        <div className="absolute inset-x-0 bottom-[12rem] top-[34rem] flex flex-col px-6">
         <div className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
           <div
             className={cn(
@@ -516,12 +514,10 @@ export function WinnerOverlay({
         </div>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[22rem] px-6 pb-8 pt-2">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[12rem] px-16 pb-6 pt-1">
           <Image
-            src={GIVEAWAY_BANNER}
+            src={giveawayBanner}
             alt="Transformă distracția în șanse la educație"
-            width={960}
-            height={280}
             className="mx-auto h-full w-full object-contain"
           />
         </div>

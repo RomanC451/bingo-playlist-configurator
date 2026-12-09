@@ -23,9 +23,6 @@ interface SpotifyStatus {
   linkFallbackUrl: string | null;
   account: SpotifyAccount | null;
   profileError?: string;
-  hasStreamingScope?: boolean;
-  isPremium?: boolean;
-  webPlaybackReady?: boolean;
 }
 
 function accountLabel(account: SpotifyAccount): string {
@@ -64,7 +61,7 @@ export function SpotifyConnectionCard({
   }, [loadStatus]);
 
   async function handleDisconnect() {
-    if (!confirm("Disconnect Spotify from this team? Members will not be able to import or play until an admin reconnects.")) {
+    if (!confirm("Disconnect Spotify from this team? Members will not be able to import playlists until an admin reconnects.")) {
       return;
     }
     setUnlinking(true);
@@ -133,21 +130,8 @@ export function SpotifyConnectionCard({
               Limited
             </span>
           )}
-          {status.linked && status.hasStreamingScope === false && (
-            <span
-              className="shrink-0 text-xs text-amber-600 dark:text-amber-400"
-              title="Re-link once to enable in-browser preview on edit and review pages"
-            >
-              Update for preview
-            </span>
-          )}
           {status.canManage && (
             <>
-              {status.hasStreamingScope === false && (
-                <p className="w-full text-xs text-amber-700 dark:text-amber-300">
-                  Re-link Spotify once to enable in-browser clip preview on edit and review pages.
-                </p>
-              )}
               <a
                 href={status.canLinkHere ? status.switchUrl : status.loopbackLinkUrl + "?switch=1"}
                 className="shrink-0 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium hover:bg-secondary"
@@ -188,7 +172,7 @@ export function SpotifyConnectionCard({
             }`}
           >
             {status.canManage
-              ? "Team Spotify not connected — connect an account to import playlists and play clips."
+              ? "Team Spotify not connected — connect an account to import playlists."
               : "This team has no Spotify account linked. Ask a team admin to connect Spotify."}
           </p>
           {status.canManage && (

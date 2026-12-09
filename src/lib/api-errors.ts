@@ -69,13 +69,8 @@ function spotifyFriendlyMessage(err: SpotifyApiError): string {
     }
     return "The team's linked Spotify account cannot read this playlist. Spotify only allows playlists that account owns or collaborates on — not editorial mixes or playlists from a different Spotify login.";
   }
-  if (err.status === 404) {
-    return err.message.includes("device")
-      ? err.message
-      : "No active Spotify device. Open Spotify on a device and try again.";
-  }
-  if (err.status === 403) {
-    return "Playback control denied. Ensure Spotify Premium and an active device.";
+  if (err.status === 403 || err.status === 404) {
+    return err.detail ?? err.message;
   }
   if (err.status === 429) {
     const wait = formatRetryAfterSeconds(err.retryAfterSeconds);

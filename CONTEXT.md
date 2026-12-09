@@ -11,13 +11,10 @@ A group that owns bingo sessions. Users can belong to multiple teams.
 A user's membership on a Team. Role is `ADMIN` or `MEMBER`.
 
 - **ADMIN** — manage members, delete sessions
-- **MEMBER** — propose clips, vote, import playlists, playback
+- **MEMBER** — propose clips, vote, import playlists, play uploaded clips
 
 ### SpotifyConnection
-OAuth tokens for one Spotify account linked to a Team. Team admins connect, switch, or disconnect. All members use the team account for playlist import and **ConnectPlayback** on bingo night.
-
-### ConnectPlayback
-Playback on the play session page via Spotify Connect — audio plays on an external desktop, mobile, or speaker device selected by the user.
+OAuth tokens for one Spotify account linked to a Team. Team admins connect, switch, or disconnect. All members use the team account to import playlists. Playback uses **UploadedAudio**.
 
 ### BingoSession
 A Spotify playlist import plus its track list. Belongs to one Team. Created by a User (`userId`).
@@ -65,10 +62,9 @@ Mapping of a local MP3 file to a **Track** during **SessionAudioUpload**, either
 
 - Session access requires membership on the session's Team.
 - **ClipGuess** is public via an enabled guess share link; no account required.
-- Spotify credentials are per-team (`SpotifyConnection` on Team). Team admins link one shared account; any member can import playlists and control **ConnectPlayback** on that account's devices.
-- Edit, review, and guess preview require **UploadedAudio** on each **Track**. The play session page uses **ConnectPlayback** on external devices.
+- Spotify credentials are per-team (`SpotifyConnection` on Team). Team admins link one shared account; any member can import playlists with it.
+- Edit, review, guess preview, and live playback require **UploadedAudio** on each **Track**.
 - **ClipGuess** public audio streams require a valid share token and guest id; uploaded audio is proxied through the app (S3 bucket stays private).
-- Only one active Spotify stream per team account at a time (bingo night **ConnectPlayback**).
 - Team join is admin-only: add member by email (no accept flow).
 
 ## Bootstrap

@@ -42,7 +42,7 @@ export const tutorialCategories: TutorialCategory[] = [
   {
     id: "bingo-night",
     label: "Bingo night",
-    description: "Live playback with Spotify Connect",
+    description: "Live playback from uploaded audio",
     tutorialIds: ["play-session"],
   },
   {
@@ -60,7 +60,6 @@ export const tutorialCategories: TutorialCategory[] = [
       "clip-reactions",
       "edit-locks",
       "uploaded-audio-required",
-      "spotify-device",
     ],
   },
 ];

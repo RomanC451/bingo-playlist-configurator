@@ -3,20 +3,7 @@ export const SPOTIFY_SCOPES = [
   "playlist-read-collaborative",
   "user-read-email",
   "user-read-private",
-  "user-read-playback-state",
-  "user-modify-playback-state",
-  "user-read-currently-playing",
-  "streaming",
 ].join(" ");
-
-/** Scopes required for in-browser Web Playback SDK preview. */
-export const WEB_PLAYBACK_SCOPES = ["streaming", "user-read-private"] as const;
-
-export function hasStreamingScope(scope: string | null | undefined): boolean {
-  if (!scope) return false;
-  const granted = new Set(scope.split(/\s+/));
-  return WEB_PLAYBACK_SCOPES.every((required) => granted.has(required));
-}
 
 export const SPOTIFY_AUTH_URL = "https://accounts.spotify.com/authorize";
 export const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
@@ -61,36 +48,6 @@ export interface SpotifyPlaylistTrackItem {
   track: SpotifyTrackSummary;
 }
 
-export interface SpotifyPlaybackState {
-  is_playing: boolean;
-  progress_ms: number | null;
-  item: {
-    id: string;
-    name: string;
-    duration_ms: number;
-    artists: { name: string }[];
-  } | null;
-  device: {
-    id: string;
-    name: string;
-    is_active: boolean;
-  } | null;
-}
-
-export interface SpotifyDevicesResponse {
-  devices: {
-    id: string;
-    name: string;
-    type: string;
-    is_active: boolean;
-    is_restricted: boolean;
-  }[];
-}
-
-export function isWebPlayerDevice(name: string): boolean {
-  return /web player/i.test(name);
-}
-
 export function isPlayableAudioTrack(
   track: SpotifyTrackSummary | null | undefined,
 ): track is SpotifyTrackSummary {
@@ -108,17 +65,6 @@ export interface SpotifyUserProfile {
   email?: string;
   images?: { url: string }[];
   product?: string;
-}
-
-export interface SpotifyAudioAnalysis {
-  track: {
-    duration: number;
-  };
-  segments: {
-    start: number;
-    duration: number;
-    loudness_max: number;
-  }[];
 }
 
 export function extractPlaylistId(input: string): string | null {
