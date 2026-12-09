@@ -1,5 +1,6 @@
 "use client";
 
+import { SessionProvider } from "next-auth/react";
 import { TutorialProvider } from "@/components/tutorial/TutorialProvider";
 
 export function ClipGuessTutorialShell({
@@ -7,5 +8,9 @@ export function ClipGuessTutorialShell({
 }: {
   children: React.ReactNode;
 }) {
-  return <TutorialProvider>{children}</TutorialProvider>;
+  return (
+    <SessionProvider>
+      <TutorialProvider>{children}</TutorialProvider>
+    </SessionProvider>
+  );
 }
