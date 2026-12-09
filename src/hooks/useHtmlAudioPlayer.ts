@@ -64,6 +64,11 @@ function waitForMetadata(audio: HTMLAudioElement) {
   });
 }
 
+function isPlayInterrupted(err: unknown) {
+  if (err instanceof DOMException && err.name === "AbortError") return true;
+  return err instanceof Error && err.message.includes("interrupted by a call to pause");
+}
+
 function fadeElementVolumes(
   outgoing: HTMLAudioElement | null,
   incoming: HTMLAudioElement,
@@ -400,7 +405,7 @@ export function useHtmlAudioPlayer({
           item: { id: clipId },
         });
       } catch (err) {
-        if (generation !== playbackGeneration.current) return;
+        if (generation !== playbackGeneration.current || isPlayInterrupted(err)) return;
         const message = err instanceof Error ? err.message : "Playback failed";
         setError(message);
         throw err;
@@ -429,6 +434,12 @@ export function useHtmlAudioPlayer({
           await playClip(clipId, startMs, endMs);
           return;
         }
+
+        // Release the preload slot before the first await. Otherwise the effect that
+        // preloads the following track pauses this element while play() is starting.
+        preloadAudio = null;
+        preloadClipId = null;
+        preloadUrl = null;
 
         await waitForMetadata(incoming);
         if (generation !== playbackGeneration.current) {
@@ -467,11 +478,9 @@ export function useHtmlAudioPlayer({
           outgoing.volume = baseVolume;
           outgoing.removeAttribute("src");
           outgoing.load();
+          if (!preloadAudio) preloadAudio = outgoing;
         }
 
-        preloadAudio = outgoing;
-        preloadClipId = null;
-        preloadUrl = null;
         sharedAudio = incoming;
         incoming.volume = baseVolume;
         loadedClipIdRef.current = clipId;
@@ -485,7 +494,7 @@ export function useHtmlAudioPlayer({
           item: { id: clipId },
         });
       } catch (err) {
-        if (generation !== playbackGeneration.current) return;
+        if (generation !== playbackGeneration.current || isPlayInterrupted(err)) return;
         crossfadeActiveRef.current = false;
         const message = err instanceof Error ? err.message : "Playback failed";
         setError(message);
