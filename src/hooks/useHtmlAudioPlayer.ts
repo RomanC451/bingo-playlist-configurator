@@ -6,6 +6,7 @@ import {
   registerHtmlAudioElement,
   setSharedPlaybackVolume,
 } from "@/lib/playback-volume";
+import { settlePlay, shouldAutoFinishClip } from "@/lib/clip-auto-advance";
 import type { ClipPlaybackState } from "@/lib/playback-state";
 
 type ClipBounds = {
@@ -13,10 +14,15 @@ type ClipBounds = {
   endMs: number;
 };
 
+type PreloadCache = {
+  clipId: string;
+  streamUrl: string;
+  blobUrl: string | null;
+  abort: AbortController;
+};
+
 let sharedAudio: HTMLAudioElement | null = null;
-let preloadAudio: HTMLAudioElement | null = null;
-let preloadClipId: string | null = null;
-let preloadUrl: string | null = null;
+let preloadCache: PreloadCache | null = null;
 const audioElements = new Set<HTMLAudioElement>();
 
 function createAudioElement() {
@@ -46,63 +52,68 @@ function getSharedAudio() {
   return sharedAudio;
 }
 
-function waitForMetadata(audio: HTMLAudioElement) {
-  if (audio.error) {
-    return Promise.reject(new Error("Failed to load uploaded audio"));
-  }
-  if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
-    return Promise.resolve();
-  }
-
-  return new Promise<void>((resolve, reject) => {
-    const onLoaded = () => {
-      cleanup();
-      resolve();
-    };
-    const onError = () => {
-      cleanup();
-      reject(new Error("Failed to load uploaded audio"));
-    };
-    const cleanup = () => {
-      audio.removeEventListener("loadedmetadata", onLoaded);
-      audio.removeEventListener("error", onError);
-    };
-    audio.addEventListener("loadedmetadata", onLoaded, { once: true });
-    audio.addEventListener("error", onError, { once: true });
-  });
-}
-
 function isPlayInterrupted(err: unknown) {
   if (err instanceof DOMException && err.name === "AbortError") return true;
   return err instanceof Error && err.message.includes("interrupted by a call to pause");
 }
 
-function fadeElementVolumes(
-  outgoing: HTMLAudioElement | null,
-  incoming: HTMLAudioElement,
-  baseVolume: number,
-  fadeMs: number,
-) {
+function fadeVolumeDown(audio: HTMLAudioElement, baseVolume: number, fadeMs: number) {
   if (fadeMs <= 0) {
-    incoming.volume = baseVolume;
-    if (outgoing) outgoing.volume = 0;
+    audio.volume = 0;
     return Promise.resolve();
   }
 
   return new Promise<void>((resolve) => {
-    const started = performance.now();
-    const step = (now: number) => {
-      const t = Math.min(1, (now - started) / fadeMs);
-      if (outgoing) outgoing.volume = baseVolume * (1 - t);
-      incoming.volume = baseVolume * t;
-      if (t < 1) {
-        requestAnimationFrame(step);
-      } else {
-        resolve();
-      }
+    const started = Date.now();
+    const step = () => {
+      const t = Math.min(1, (Date.now() - started) / fadeMs);
+      audio.volume = baseVolume * (1 - t);
+      if (t < 1) setTimeout(step, 50);
+      else resolve();
     };
-    requestAnimationFrame(step);
+    setTimeout(step, 50);
   });
+}
+
+function revokeBlobUrl(url: string | null | undefined) {
+  if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
+}
+
+/** Warm the next file without a second audio element. Android pauses the
+ *  playing element when another one loads. */
+function preloadStream(clipId: string, streamUrl: string) {
+  if (!clipId || !streamUrl) return;
+  if (preloadCache?.clipId === clipId && preloadCache.streamUrl === streamUrl) return;
+
+  preloadCache?.abort.abort();
+  if (preloadCache?.blobUrl && sharedAudio?.src !== preloadCache.blobUrl) {
+    revokeBlobUrl(preloadCache.blobUrl);
+  }
+
+  const abort = new AbortController();
+  const entry: PreloadCache = { clipId, streamUrl, blobUrl: null, abort };
+  preloadCache = entry;
+  void fetch(streamUrl, { signal: abort.signal })
+    .then((response) => {
+      if (!response.ok) throw new Error("Failed to preload audio");
+      return response.blob();
+    })
+    .then((blob) => {
+      if (preloadCache !== entry) return;
+      entry.blobUrl = URL.createObjectURL(blob);
+    })
+    .catch(() => {
+      // Aborted, or the network failed. Playback uses the stream URL instead.
+    });
+}
+
+function takePreloadSrc(clipId: string): string | null {
+  const entry = preloadCache;
+  if (!entry || entry.clipId !== clipId) return null;
+  preloadCache = null;
+  if (entry.blobUrl) return entry.blobUrl;
+  entry.abort.abort();
+  return null;
 }
 
 type HtmlAudioPlayerOptions = {
@@ -119,7 +130,7 @@ type HtmlAudioPlayerOptions = {
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("PRELOAD_TIMEOUT")), ms);
+    const timer = setTimeout(() => reject(new Error("Failed to load uploaded audio")), ms);
     promise.then(
       (value) => {
         clearTimeout(timer);
@@ -159,6 +170,9 @@ export function useHtmlAudioPlayer({
   const getStreamHeadersRef = useRef(getStreamHeaders);
   const detachListenersRef = useRef<(() => void) | null>(null);
   const crossfadeActiveRef = useRef(false);
+  const playbackArmedRef = useRef(false);
+  const playbackAnchorRef = useRef({ progressMs: 0, wallClockMs: 0 });
+  const pollPlaybackRef = useRef<() => void>(() => {});
   const onClipEndedRef = useRef(onClipEnded);
   onClipEndedRef.current = onClipEnded;
 
@@ -188,35 +202,79 @@ export function useHtmlAudioPlayer({
     };
 
     const finishClip = () => {
-      if (crossfadeActiveRef.current || clipEndPauseRequested.current) return;
+      if (crossfadeActiveRef.current || clipEndPauseRequested.current || !playbackArmedRef.current) {
+        return;
+      }
       const finishedId = activeClipIdRef.current;
       clipEndPauseRequested.current = true;
-      audio.pause();
-      const bounds = clipBoundsRef.current;
-      if (bounds && Number.isFinite(audio.duration)) {
-        audio.currentTime = Math.min(audio.duration, bounds.endMs / 1000);
+      playbackArmedRef.current = false;
+      try {
+        audio.pause();
+        const bounds = clipBoundsRef.current;
+        if (bounds && Number.isFinite(audio.duration)) {
+          const target = Math.min(audio.duration, bounds.endMs / 1000);
+          if (Number.isFinite(target)) audio.currentTime = target;
+        }
+      } catch {
+        // Seeking at the end throws on some Android files. Still move on.
       }
       syncPlayback();
       if (finishedId) onClipEndedRef.current?.(finishedId);
     };
 
+    const maybeFinish = () => {
+      if (crossfadeActiveRef.current || !playbackArmedRef.current) return;
+      const bounds = clipBoundsRef.current;
+      if (!bounds) return;
+      const progressMs = Number.isFinite(audio.currentTime) ? Math.round(audio.currentTime * 1000) : 0;
+      const durationMs = Number.isFinite(audio.duration) ? Math.round(audio.duration * 1000) : null;
+      const overdue =
+        playbackAnchorRef.current.progressMs + (Date.now() - playbackAnchorRef.current.wallClockMs) >=
+        bounds.endMs + 400;
+      if (
+        !shouldAutoFinishClip({
+          progressMs,
+          startMs: bounds.startMs,
+          endMs: bounds.endMs,
+          durationMs,
+          paused: audio.paused || audio.ended,
+          ended: audio.ended,
+          userPaused: clipEndPauseRequested.current,
+          overdue,
+        })
+      ) {
+        return;
+      }
+      finishClip();
+    };
+
+    const noteAnchor = () => {
+      if (!Number.isFinite(audio.currentTime)) return;
+      const progressMs = Math.round(audio.currentTime * 1000);
+      if (Math.abs(progressMs - playbackAnchorRef.current.progressMs) <= 20) return;
+      playbackAnchorRef.current = { progressMs, wallClockMs: Date.now() };
+    };
+
+    pollPlaybackRef.current = maybeFinish;
+
     const onTimeUpdate = () => {
       if (crossfadeActiveRef.current) return;
       syncPlayback();
-      const bounds = clipBoundsRef.current;
-      if (!bounds || clipEndPauseRequested.current || audio.paused) {
-        return;
-      }
-
-      const progressMs = Math.round(audio.currentTime * 1000);
-      if (progressMs >= bounds.endMs) finishClip();
+      if (!audio.paused) noteAnchor();
+      maybeFinish();
     };
 
-    const onPlay = () => syncPlayback();
-    const onPause = () => syncPlayback();
+    const onPlay = () => {
+      noteAnchor();
+      syncPlayback();
+    };
+    const onPause = () => {
+      syncPlayback();
+      maybeFinish();
+    };
     const onEnded = () => {
       if (crossfadeActiveRef.current) return;
-      finishClip();
+      maybeFinish();
     };
     const onError = () => {
       if (crossfadeActiveRef.current) return;
@@ -260,6 +318,7 @@ export function useHtmlAudioPlayer({
     activeClipIdRef.current = null;
     clipBoundsRef.current = null;
     clipEndPauseRequested.current = true;
+    playbackArmedRef.current = false;
 
     const audio = sharedAudio;
     if (audio) {
@@ -293,9 +352,16 @@ export function useHtmlAudioPlayer({
   useEffect(() => {
     return () => {
       clipEndPauseRequested.current = true;
+      playbackArmedRef.current = false;
       playbackGeneration.current += 1;
+      preloadCache?.abort.abort();
       stopAllHtmlAudio();
     };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => pollPlaybackRef.current(), 200);
+    return () => window.clearInterval(timer);
   }, []);
 
   const activeLoadRef = useRef<{
@@ -307,59 +373,10 @@ export function useHtmlAudioPlayer({
     if (!clipId || !streamUrl || typeof window === "undefined") return;
     if (getStreamHeadersRef.current?.()) return;
     if (loadedClipIdRef.current === clipId && sharedAudio?.src) return;
-    if (
-      preloadClipId === clipId &&
-      preloadUrl === streamUrl &&
-      preloadAudio &&
-      !preloadAudio.error
-    ) {
-      return;
-    }
-
-    if (!preloadAudio || preloadAudio === sharedAudio) {
-      preloadAudio = createAudioElement();
-    }
-
-    preloadAudio.pause();
-    preloadAudio.preload = "auto";
-    preloadAudio.volume = 0;
-    preloadClipId = clipId;
-    preloadUrl = streamUrl;
-    preloadAudio.src = streamUrl;
-    preloadAudio.load();
+    preloadStream(clipId, streamUrl);
   }, []);
 
   const ensureLoaded = useCallback(async (clipId: string) => {
-    const playing = getSharedAudio();
-    if (!playing) {
-      throw new Error("Audio playback is not available");
-    }
-
-    if (
-      preloadClipId === clipId &&
-      preloadAudio &&
-      preloadAudio !== playing &&
-      !preloadAudio.error
-    ) {
-      const incoming = preloadAudio;
-      const outgoing = sharedAudio;
-      preloadAudio = outgoing && outgoing !== incoming ? outgoing : null;
-      preloadClipId = null;
-      preloadUrl = null;
-      if (outgoing && outgoing !== incoming) {
-        outgoing.pause();
-        outgoing.volume = getSharedPlaybackVolume();
-        outgoing.removeAttribute("src");
-        outgoing.load();
-      }
-      sharedAudio = incoming;
-      incoming.volume = getSharedPlaybackVolume();
-      bindSharedAudio(incoming);
-      await waitForMetadata(incoming);
-      loadedClipIdRef.current = clipId;
-      return incoming;
-    }
-
     const audio = getSharedAudio();
     if (!audio) {
       throw new Error("Audio playback is not available");
@@ -384,34 +401,35 @@ export function useHtmlAudioPlayer({
           throw new Error("Failed to load uploaded audio");
         }
         const blob = await response.blob();
-        if (audio.src.startsWith("blob:")) {
-          URL.revokeObjectURL(audio.src);
-        }
+        revokeBlobUrl(audio.src);
         audio.src = URL.createObjectURL(blob);
       } else {
-        if (audio.src.startsWith("blob:")) {
-          URL.revokeObjectURL(audio.src);
-        }
-        audio.src = streamUrl;
+        const preloaded = takePreloadSrc(clipId);
+        const nextSrc = preloaded ?? streamUrl;
+        if (audio.src !== nextSrc) revokeBlobUrl(audio.src);
+        audio.src = nextSrc;
       }
 
-      await new Promise<void>((resolve, reject) => {
-        const onLoaded = () => {
-          cleanup();
-          resolve();
-        };
-        const onLoadError = () => {
-          cleanup();
-          reject(new Error("Failed to load uploaded audio"));
-        };
-        const cleanup = () => {
-          audio.removeEventListener("loadedmetadata", onLoaded);
-          audio.removeEventListener("error", onLoadError);
-        };
-        audio.addEventListener("loadedmetadata", onLoaded, { once: true });
-        audio.addEventListener("error", onLoadError, { once: true });
-        audio.load();
-      });
+      await withTimeout(
+        new Promise<void>((resolve, reject) => {
+          const onLoaded = () => {
+            cleanup();
+            resolve();
+          };
+          const onLoadError = () => {
+            cleanup();
+            reject(new Error("Failed to load uploaded audio"));
+          };
+          const cleanup = () => {
+            audio.removeEventListener("loadedmetadata", onLoaded);
+            audio.removeEventListener("error", onLoadError);
+          };
+          audio.addEventListener("loadedmetadata", onLoaded, { once: true });
+          audio.addEventListener("error", onLoadError, { once: true });
+          audio.load();
+        }),
+        8000,
+      );
 
       loadedClipIdRef.current = clipId;
       return audio;
@@ -426,12 +444,13 @@ export function useHtmlAudioPlayer({
         activeLoadRef.current = null;
       }
     }
-  }, [bindSharedAudio]);
+  }, []);
 
   const playClip = useCallback(
     async (clipId: string, startMs: number, endMs: number) => {
       const generation = ++playbackGeneration.current;
-      clipEndPauseRequested.current = false;
+      playbackArmedRef.current = false;
+      clipEndPauseRequested.current = true;
       clipBoundsRef.current = { startMs, endMs };
       activeClipIdRef.current = clipId;
 
@@ -442,11 +461,15 @@ export function useHtmlAudioPlayer({
         const audio = await ensureLoaded(clipId);
         if (generation !== playbackGeneration.current) return;
 
+        audio.volume = getSharedPlaybackVolume();
         audio.currentTime = startMs / 1000;
         lastPlayContextRef.current = { clipId, startMs, endMs };
-        await audio.play();
+        await settlePlay(audio.play(), () => audio.paused, 1500);
         if (generation !== playbackGeneration.current) return;
 
+        clipEndPauseRequested.current = false;
+        playbackArmedRef.current = true;
+        playbackAnchorRef.current = { progressMs: startMs, wallClockMs: Date.now() };
         setPlayback({
           is_playing: true,
           progress_ms: startMs,
@@ -470,111 +493,42 @@ export function useHtmlAudioPlayer({
     async (clipId: string, streamUrl: string, startMs: number, endMs: number, fadeMs: number) => {
       const generation = ++playbackGeneration.current;
       clipEndPauseRequested.current = true;
+      playbackArmedRef.current = false;
+      crossfadeActiveRef.current = true;
       setActionLoading(true);
       setError(null);
-      crossfadeActiveRef.current = true;
 
       try {
         preloadClip(clipId, streamUrl);
-        const incoming = preloadAudio;
-        if (!incoming || preloadClipId !== clipId || incoming.error) {
-          crossfadeActiveRef.current = false;
-          await playClip(clipId, startMs, endMs);
-          return;
-        }
-
-        // Release the preload slot before the first await. Otherwise the effect that
-        // preloads the following track pauses this element while play() is starting.
-        preloadAudio = null;
-        preloadClipId = null;
-        preloadUrl = null;
-
-        try {
-          await withTimeout(waitForMetadata(incoming), 2000);
-        } catch {
-          crossfadeActiveRef.current = false;
-          await playClip(clipId, startMs, endMs);
-          return;
-        }
-        if (generation !== playbackGeneration.current) {
-          crossfadeActiveRef.current = false;
-          return;
-        }
-
-        const outgoing = sharedAudio && sharedAudio !== incoming ? sharedAudio : null;
+        const audio = sharedAudio;
         const baseVolume = getSharedPlaybackVolume();
-        incoming.currentTime = startMs / 1000;
-        incoming.volume = 0;
-        try {
-          await incoming.play();
-        } catch {
-          // Android often refuses play() on a second audio element. Continue on the
-          // element that already has permission.
-          incoming.pause();
-          crossfadeActiveRef.current = false;
-          await playClip(clipId, startMs, endMs);
-          return;
+        if (audio && !audio.paused && fadeMs > 0) {
+          await withTimeout(fadeVolumeDown(audio, baseVolume, Math.min(fadeMs, 250)), 1000).catch(
+            () => {},
+          );
         }
-        if (generation !== playbackGeneration.current) {
-          crossfadeActiveRef.current = false;
-          incoming.pause();
-          return;
-        }
-
-        activeClipIdRef.current = clipId;
-        clipBoundsRef.current = { startMs, endMs };
-        setPlayback({
-          is_playing: true,
-          progress_ms: startMs,
-          item: { id: clipId },
-        });
-
-        await fadeElementVolumes(outgoing, incoming, baseVolume, fadeMs);
-        if (generation !== playbackGeneration.current) {
-          crossfadeActiveRef.current = false;
-          incoming.pause();
-          return;
-        }
-
-        if (outgoing) {
-          outgoing.pause();
-          outgoing.volume = baseVolume;
-          outgoing.removeAttribute("src");
-          outgoing.load();
-          if (!preloadAudio) preloadAudio = outgoing;
-        }
-
-        sharedAudio = incoming;
-        incoming.volume = baseVolume;
-        loadedClipIdRef.current = clipId;
-        lastPlayContextRef.current = { clipId, startMs, endMs };
-        clipEndPauseRequested.current = false;
+        if (generation !== playbackGeneration.current) return;
+        if (audio) audio.volume = baseVolume;
         crossfadeActiveRef.current = false;
-        bindSharedAudio(incoming);
-        setPlayback({
-          is_playing: true,
-          progress_ms: Math.round(incoming.currentTime * 1000),
-          item: { id: clipId },
-        });
+        await playClip(clipId, startMs, endMs);
       } catch (err) {
         if (generation !== playbackGeneration.current || isPlayInterrupted(err)) return;
-        crossfadeActiveRef.current = false;
         const message = err instanceof Error ? err.message : "Playback failed";
         setError(message);
         throw err;
       } finally {
-        if (generation === playbackGeneration.current) {
-          crossfadeActiveRef.current = false;
-          setActionLoading(false);
-        }
+        crossfadeActiveRef.current = false;
+        if (sharedAudio) sharedAudio.volume = getSharedPlaybackVolume();
+        if (playbackGeneration.current === generation) setActionLoading(false);
       }
     },
-    [bindSharedAudio, playClip, preloadClip],
+    [playClip, preloadClip],
   );
 
   const pause = useCallback(async () => {
     playbackGeneration.current += 1;
     clipEndPauseRequested.current = true;
+    playbackArmedRef.current = false;
     setActionLoading(true);
     try {
       sharedAudio?.pause();
@@ -586,14 +540,19 @@ export function useHtmlAudioPlayer({
 
   const resume = useCallback(async () => {
     if (!sharedAudio) return;
-    clipEndPauseRequested.current = false;
+    playbackArmedRef.current = false;
+    clipEndPauseRequested.current = true;
     setActionLoading(true);
     setError(null);
     try {
-      await sharedAudio.play();
+      await settlePlay(sharedAudio.play(), () => sharedAudio!.paused, 1500);
+      const progressMs = Math.round(sharedAudio.currentTime * 1000);
+      clipEndPauseRequested.current = false;
+      playbackArmedRef.current = true;
+      playbackAnchorRef.current = { progressMs, wallClockMs: Date.now() };
       setPlayback((prev) =>
         prev
-          ? { ...prev, is_playing: true, progress_ms: Math.round(sharedAudio!.currentTime * 1000) }
+          ? { ...prev, is_playing: true, progress_ms: progressMs }
           : prev,
       );
     } catch (err) {
@@ -650,13 +609,14 @@ export function useHtmlAudioPlayer({
         const audio = await ensureLoaded(clipId);
 
         playbackGeneration.current += 1;
+        playbackArmedRef.current = false;
+        clipEndPauseRequested.current = true;
         clipBoundsRef.current = { startMs, endMs };
         activeClipIdRef.current = clipId;
         lastPlayContextRef.current = { clipId, startMs, endMs };
         audio.currentTime = clampedMs / 1000;
 
         if (clampedMs >= endMs) {
-          clipEndPauseRequested.current = true;
           audio.pause();
           setPlayback({
             is_playing: false,
@@ -664,8 +624,10 @@ export function useHtmlAudioPlayer({
             item: { id: clipId },
           });
         } else {
+          await settlePlay(audio.play(), () => audio.paused, 1500);
           clipEndPauseRequested.current = false;
-          await audio.play();
+          playbackArmedRef.current = true;
+          playbackAnchorRef.current = { progressMs: clampedMs, wallClockMs: Date.now() };
           setPlayback({
             is_playing: true,
             progress_ms: clampedMs,

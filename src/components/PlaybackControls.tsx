@@ -130,7 +130,6 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
     audioRevision: currentClip?.audioRevision ?? null,
     onClipEnded: advanceToNext,
   });
-  clipPlaybackRef.current = clipPlayback;
   const playback = useSimulatedPlaybackProgress(clipPlayback.playback);
 
   const clipDuration = currentClip ? currentClip.endMs - currentClip.startMs : 1;
@@ -144,9 +143,13 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   const missingAudio = currentClip != null && !currentClip.hasUploadedAudio;
   const actionLoading = clipPlayback.actionLoading;
   const nextClip = clips[currentIndex + 1] ?? null;
-  autoNextRef.current = autoNext;
-  clipsRef.current = clips;
-  currentIndexRef.current = currentIndex;
+
+  useEffect(() => {
+    clipPlaybackRef.current = clipPlayback;
+    autoNextRef.current = autoNext;
+    clipsRef.current = clips;
+    if (!autoAdvanceRef.current) currentIndexRef.current = currentIndex;
+  }, [autoNext, clipPlayback, clips, currentIndex]);
 
   useEffect(() => {
     if (!nextClip?.hasUploadedAudio) return;
@@ -154,21 +157,17 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   }, [clipPlayback, nextClip]);
 
   useEffect(() => {
-    if (!autoNext || autoAdvanceRef.current || actionLoading) return;
-    if (!currentClip || !nextClip) return;
+    if (!autoNext || autoAdvanceRef.current) return;
+    if (!currentClip || !nextClip || !isClipPlaying) return;
     const remaining = clipDuration - progressInClip;
-    const reachedEnd =
-      !isClipPlaying && isCurrentTrack && progressInClip >= Math.max(0, clipDuration - 250);
-    if (!reachedEnd && (!isClipPlaying || remaining > TRACK_FADE_MS)) return;
+    if (remaining > TRACK_FADE_MS) return;
     advanceToNext(currentClip.id);
   }, [
-    actionLoading,
     advanceToNext,
     autoNext,
     clipDuration,
     currentClip,
     isClipPlaying,
-    isCurrentTrack,
     nextClip,
     progressInClip,
   ]);
