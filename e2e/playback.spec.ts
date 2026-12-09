@@ -50,6 +50,7 @@ test.describe("live playback", () => {
 
     expect(body.devices).toBeUndefined();
     expect(body.playback).toBeUndefined();
+    expect(body.resume).toBeNull();
     expect(body.session.trackClips[1]?.id).toBe(uploadedClipId);
     expect(body.session.trackClips).toEqual([
       expect.objectContaining({
@@ -91,5 +92,51 @@ test.describe("live playback", () => {
 
     expect(audioRequests.join(" ")).not.toContain("spotify.com");
     expect(spotifyRequests).toEqual([]);
+
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { email: E2E_USER.email },
+      select: { id: true },
+    });
+    await expect
+      .poll(async () => {
+        const activity = await prisma.sessionUserActivity.findUnique({
+          where: { userId_sessionId: { userId: user.id, sessionId } },
+          select: { playbackClipId: true },
+        });
+        return activity?.playbackClipId ?? null;
+      })
+      .toBe(uploadedClipId);
+  });
+
+  test("reopens on the saved song and position", async ({ page }) => {
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { email: E2E_USER.email },
+      select: { id: true },
+    });
+    await prisma.sessionUserActivity.upsert({
+      where: { userId_sessionId: { userId: user.id, sessionId } },
+      create: {
+        userId: user.id,
+        sessionId,
+        playbackClipId: uploadedClipId,
+        playbackProgressMs: 7_000,
+      },
+      update: {
+        playbackClipId: uploadedClipId,
+        playbackProgressMs: 7_000,
+      },
+    });
+
+    const origin = appOrigin();
+    await page.goto(`${origin}/login?callbackUrl=/dashboard`);
+    await page.getByLabel("Email").fill(E2E_USER.email);
+    await page.getByLabel("Password").fill(E2E_USER.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL((url) => url.pathname === "/dashboard", { timeout: 15_000 });
+
+    await page.goto(`${origin}/sessions/${sessionId}/play`);
+    await expect(page.getByRole("heading", { name: "Uploaded Song" })).toBeVisible();
+    await expect(page.getByText("0:02 / 0:04 within clip")).toBeVisible();
+    await expect(page.getByText("This track has no uploaded audio")).toHaveCount(0);
   });
 });

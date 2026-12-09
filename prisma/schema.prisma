@@ -138,9 +138,11 @@ model BingoSession {
 }
 
 model SessionUserActivity {
-  userId       String
-  sessionId    String
-  lastWorkedAt DateTime @default(now()) @updatedAt
+  userId             String
+  sessionId          String
+  lastWorkedAt       DateTime @default(now()) @updatedAt
+  playbackClipId     String?
+  playbackProgressMs Int?
 
   user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   session BingoSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)

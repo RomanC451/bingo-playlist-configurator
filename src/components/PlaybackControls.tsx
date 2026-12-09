@@ -7,6 +7,8 @@ import { useRecordSessionWork } from "@/hooks/useRecordSessionWork";
 import { PlaybackPageSkeleton } from "@/components/page-skeletons";
 import { useDelayedLoading } from "@/hooks/useDelayedLoading";
 import { useClipPlayback } from "@/hooks/useClipPlayback";
+import { usePlaybackProgressSync } from "@/hooks/usePlaybackProgressSync";
+import { playbackStartMs, type PlaybackResume } from "@/lib/playback-resume";
 import { msToLabel } from "@/lib/waveform";
 import { readJsonResponse } from "@/lib/read-json-response";
 
@@ -53,12 +55,19 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   const autoNextRef = useRef(false);
   const clipsRef = useRef<TrackClip[]>([]);
   const currentIndexRef = useRef(0);
+  const pendingResumeRef = useRef<PlaybackResume | null>(null);
+  const [pendingResume, setPendingResume] = useState<PlaybackResume | null>(null);
+  const { snapshotRef, flush, noteSaved } = usePlaybackProgressSync(sessionId);
 
   const loadSession = useCallback(async () => {
     begin();
     try {
       const res = await fetch(`/api/playback/${sessionId}`);
-      const json = await readJsonResponse<{ session?: BingoSession; error?: string }>(res);
+      const json = await readJsonResponse<{
+        session?: BingoSession;
+        resume?: PlaybackResume | null;
+        error?: string;
+      }>(res);
       if (!res.ok || !json.session) {
         setError(json.error ?? "Failed to load playback");
         setSession(null);
@@ -66,6 +75,27 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
       }
       setSession(json.session);
       setError(null);
+
+      const clips = json.session.trackClips;
+      const resume = json.resume ?? null;
+      const resumeIndex = resume ? clips.findIndex((clip) => clip.id === resume.clipId) : -1;
+      if (resume && resumeIndex >= 0) {
+        currentIndexRef.current = resumeIndex;
+        setCurrentIndex(resumeIndex);
+        noteSaved(resume.clipId, resume.progressMs);
+        const clip = clips[resumeIndex];
+        if (resume.progressMs > clip.startMs && resume.progressMs < clip.endMs) {
+          pendingResumeRef.current = resume;
+          setPendingResume(resume);
+        } else {
+          pendingResumeRef.current = null;
+          setPendingResume(null);
+        }
+      } else if (clips[0]) {
+        noteSaved(clips[0].id, clips[0].startMs);
+        pendingResumeRef.current = null;
+        setPendingResume(null);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load");
       setSession(null);
@@ -73,7 +103,7 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
       setInitialized(true);
       end();
     }
-  }, [begin, end, sessionId]);
+  }, [begin, end, noteSaved, sessionId]);
 
   useEffect(() => {
     void loadSession();
@@ -100,6 +130,9 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
     autoAdvanceRef.current = true;
     currentIndexRef.current = index + 1;
     setCurrentIndex(index + 1);
+    pendingResumeRef.current = null;
+    setPendingResume(null);
+    flush({ clipId: upcoming.id, progressMs: upcoming.startMs, playing: true });
     void (async () => {
       try {
         if (!upcoming.hasUploadedAudio) {
@@ -121,7 +154,7 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
         autoAdvanceRef.current = false;
       }
     })();
-  }, []);
+  }, [flush]);
 
   const clipPlayback = useClipPlayback({
     clipId: currentClip?.id ?? null,
@@ -134,10 +167,24 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
 
   const clipDuration = currentClip ? currentClip.endMs - currentClip.startMs : 1;
   const isCurrentTrack = playback != null && currentClip != null && playback.item?.id === currentClip.id;
+  const savedProgressMs =
+    pendingResume && currentClip && pendingResume.clipId === currentClip.id
+      ? pendingResume.progressMs
+      : null;
+  const displayedProgressMs =
+    isCurrentTrack && playback.progress_ms != null ? playback.progress_ms : savedProgressMs;
   const progressInClip =
-    isCurrentTrack && playback.progress_ms != null
-      ? Math.min(Math.max(0, playback.progress_ms - currentClip.startMs), clipDuration)
+    currentClip && displayedProgressMs != null
+      ? Math.min(Math.max(0, displayedProgressMs - currentClip.startMs), clipDuration)
       : 0;
+
+  snapshotRef.current = currentClip
+    ? {
+        clipId: currentClip.id,
+        progressMs: displayedProgressMs ?? currentClip.startMs,
+        playing: isCurrentTrack && !!playback?.is_playing,
+      }
+    : null;
   const progressPct = Math.min(100, (progressInClip / clipDuration) * 100);
   const isClipPlaying = isCurrentTrack && !!playback?.is_playing;
   const missingAudio = currentClip != null && !currentClip.hasUploadedAudio;
@@ -173,6 +220,15 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   ]);
 
   async function playCurrent(clip: TrackClip, resume: boolean) {
+    if (pendingResumeRef.current && pendingResumeRef.current.clipId !== clip.id) {
+      pendingResumeRef.current = null;
+      setPendingResume(null);
+    }
+    const pending =
+      pendingResumeRef.current?.clipId === clip.id ? pendingResumeRef.current.progressMs : null;
+    const startAt = playbackStartMs(clip.startMs, clip.endMs, pending);
+    flush({ clipId: clip.id, progressMs: startAt, playing: true });
+
     if (!clip.hasUploadedAudio) {
       await clipPlayback.pause();
       setError(`Upload audio for "${clip.trackName}" before playing it.`);
@@ -180,10 +236,16 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
     }
     setError(null);
     try {
-      if (resume) {
+      if (startAt !== clip.startMs) {
+        await clipPlayback.seekClip(startAt, clip.startMs, clip.endMs);
+      } else if (resume) {
         await clipPlayback.playOrResumeClip(clip.id, clip.startMs, clip.endMs);
       } else {
         await clipPlayback.playClip(clip.id, clip.startMs, clip.endMs);
+      }
+      if (pendingResumeRef.current?.clipId === clip.id) {
+        pendingResumeRef.current = null;
+        setPendingResume(null);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Playback failed");
@@ -193,6 +255,7 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   async function togglePlayPause() {
     if (!currentClip || actionLoading) return;
     if (isClipPlaying) {
+      flush();
       await clipPlayback.pause();
       return;
     }
@@ -205,6 +268,9 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
     const clip = clips[next];
     currentIndexRef.current = next;
     setCurrentIndex(next);
+    pendingResumeRef.current = null;
+    setPendingResume(null);
+    flush({ clipId: clip.id, progressMs: clip.startMs, playing: true });
     if (autoNext && clip.hasUploadedAudio) {
       autoAdvanceRef.current = true;
       setError(null);
@@ -229,6 +295,7 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   async function goBack() {
     if (currentIndex <= 0 || actionLoading) return;
     const prev = currentIndex - 1;
+    currentIndexRef.current = prev;
     setCurrentIndex(prev);
     await playCurrent(clips[prev], false);
   }

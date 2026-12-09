@@ -12,7 +12,7 @@
     "db:push": "prisma db push",
     "db:bootstrap-teams": "npx tsx scripts/bootstrap-teams.ts",
     "db:studio": "prisma studio",
-    "test:unit": "npx tsx --test src/lib/audio-file-matching.test.ts src/lib/waveform-peaks.test.ts src/lib/clip-guess.test.ts src/lib/cheat-sheet.test.ts src/lib/cheat-sheet-generate-pdf.test.ts src/lib/giveaway.test.ts src/lib/spotify-scopes.test.ts src/lib/clip-auto-advance.test.ts",
+    "test:unit": "npx tsx --test src/lib/audio-file-matching.test.ts src/lib/waveform-peaks.test.ts src/lib/clip-guess.test.ts src/lib/cheat-sheet.test.ts src/lib/cheat-sheet-generate-pdf.test.ts src/lib/giveaway.test.ts src/lib/spotify-scopes.test.ts src/lib/clip-auto-advance.test.ts src/lib/playback-resume.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui"
   },
