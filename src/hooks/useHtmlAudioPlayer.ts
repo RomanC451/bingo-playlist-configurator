@@ -17,12 +17,20 @@ let sharedAudio: HTMLAudioElement | null = null;
 let preloadAudio: HTMLAudioElement | null = null;
 let preloadClipId: string | null = null;
 let preloadUrl: string | null = null;
+const audioElements = new Set<HTMLAudioElement>();
 
 function createAudioElement() {
   const audio = new Audio();
   audio.preload = "auto";
   audio.volume = getSharedPlaybackVolume();
+  audioElements.add(audio);
   return audio;
+}
+
+function stopAllHtmlAudio() {
+  for (const audio of audioElements) {
+    audio.pause();
+  }
 }
 
 function getSharedAudio() {
@@ -249,6 +257,14 @@ export function useHtmlAudioPlayer({
       detachListenersRef.current = null;
     };
   }, [bindSharedAudio, enabled]);
+
+  useEffect(() => {
+    return () => {
+      clipEndPauseRequested.current = true;
+      playbackGeneration.current += 1;
+      stopAllHtmlAudio();
+    };
+  }, []);
 
   const activeLoadRef = useRef<{
     clipId: string;
