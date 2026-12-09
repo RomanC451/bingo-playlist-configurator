@@ -113,7 +113,25 @@ type HtmlAudioPlayerOptions = {
   clipId?: string | null;
   /** When this changes for the same clip (e.g. after reupload), drop the cached audio element source. */
   audioRevision?: string | null;
+  /** Fired when the current clip reaches its end, or the file ends first. */
+  onClipEnded?: (clipId: string) => void;
 };
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("PRELOAD_TIMEOUT")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
 
 export function useHtmlAudioPlayer({
   getStreamUrl,
@@ -121,6 +139,7 @@ export function useHtmlAudioPlayer({
   enabled = true,
   clipId = null,
   audioRevision = null,
+  onClipEnded,
 }: HtmlAudioPlayerOptions) {
   const [playback, setPlayback] = useState<ClipPlaybackState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -140,6 +159,8 @@ export function useHtmlAudioPlayer({
   const getStreamHeadersRef = useRef(getStreamHeaders);
   const detachListenersRef = useRef<(() => void) | null>(null);
   const crossfadeActiveRef = useRef(false);
+  const onClipEndedRef = useRef(onClipEnded);
+  onClipEndedRef.current = onClipEnded;
 
   getStreamUrlRef.current = getStreamUrl;
   getStreamHeadersRef.current = getStreamHeaders;
@@ -166,6 +187,19 @@ export function useHtmlAudioPlayer({
       });
     };
 
+    const finishClip = () => {
+      if (crossfadeActiveRef.current || clipEndPauseRequested.current) return;
+      const finishedId = activeClipIdRef.current;
+      clipEndPauseRequested.current = true;
+      audio.pause();
+      const bounds = clipBoundsRef.current;
+      if (bounds && Number.isFinite(audio.duration)) {
+        audio.currentTime = Math.min(audio.duration, bounds.endMs / 1000);
+      }
+      syncPlayback();
+      if (finishedId) onClipEndedRef.current?.(finishedId);
+    };
+
     const onTimeUpdate = () => {
       if (crossfadeActiveRef.current) return;
       syncPlayback();
@@ -175,17 +209,15 @@ export function useHtmlAudioPlayer({
       }
 
       const progressMs = Math.round(audio.currentTime * 1000);
-      if (progressMs >= bounds.endMs) {
-        clipEndPauseRequested.current = true;
-        audio.pause();
-        audio.currentTime = bounds.endMs / 1000;
-        syncPlayback();
-      }
+      if (progressMs >= bounds.endMs) finishClip();
     };
 
     const onPlay = () => syncPlayback();
     const onPause = () => syncPlayback();
-    const onEnded = () => syncPlayback();
+    const onEnded = () => {
+      if (crossfadeActiveRef.current) return;
+      finishClip();
+    };
     const onError = () => {
       if (crossfadeActiveRef.current) return;
       setError("Failed to play uploaded audio");
@@ -457,7 +489,13 @@ export function useHtmlAudioPlayer({
         preloadClipId = null;
         preloadUrl = null;
 
-        await waitForMetadata(incoming);
+        try {
+          await withTimeout(waitForMetadata(incoming), 2000);
+        } catch {
+          crossfadeActiveRef.current = false;
+          await playClip(clipId, startMs, endMs);
+          return;
+        }
         if (generation !== playbackGeneration.current) {
           crossfadeActiveRef.current = false;
           return;
@@ -467,7 +505,16 @@ export function useHtmlAudioPlayer({
         const baseVolume = getSharedPlaybackVolume();
         incoming.currentTime = startMs / 1000;
         incoming.volume = 0;
-        await incoming.play();
+        try {
+          await incoming.play();
+        } catch {
+          // Android often refuses play() on a second audio element. Continue on the
+          // element that already has permission.
+          incoming.pause();
+          crossfadeActiveRef.current = false;
+          await playClip(clipId, startMs, endMs);
+          return;
+        }
         if (generation !== playbackGeneration.current) {
           crossfadeActiveRef.current = false;
           incoming.pause();

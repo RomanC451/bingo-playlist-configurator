@@ -18,6 +18,8 @@ export type ClipPlaybackOptions = {
   guestId?: string | null;
   /** Cache-bust stream URL / player when uploaded audio is replaced. */
   audioRevision?: string | null;
+  /** Fired when the current clip reaches its end, or the file ends first. */
+  onClipEnded?: (clipId: string) => void;
 };
 
 export function useClipPlayback({
@@ -28,6 +30,7 @@ export function useClipPlayback({
   reviewShareToken,
   guestId,
   audioRevision = null,
+  onClipEnded,
 }: ClipPlaybackOptions) {
   const useUploadedAudio = hasUploadedAudio && Boolean(clipId);
 
@@ -60,6 +63,7 @@ export function useClipPlayback({
     enabled: useUploadedAudio,
     clipId,
     audioRevision,
+    onClipEnded,
   });
 
   const preloadClip = useCallback(

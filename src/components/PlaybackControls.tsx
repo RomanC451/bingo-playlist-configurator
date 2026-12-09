@@ -50,6 +50,9 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   const [error, setError] = useState<string | null>(null);
   const [autoNext, setAutoNext] = useState(false);
   const autoAdvanceRef = useRef(false);
+  const autoNextRef = useRef(false);
+  const clipsRef = useRef<TrackClip[]>([]);
+  const currentIndexRef = useRef(0);
 
   const loadSession = useCallback(async () => {
     begin();
@@ -82,12 +85,52 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
 
   const clips = session?.trackClips ?? [];
   const currentClip = clips[currentIndex];
+  const clipPlaybackRef = useRef<ReturnType<typeof useClipPlayback> | null>(null);
+
+  const advanceToNext = useCallback((fromClipId?: string) => {
+    const player = clipPlaybackRef.current;
+    if (!player || !autoNextRef.current || autoAdvanceRef.current) return;
+    const list = clipsRef.current;
+    const index = currentIndexRef.current;
+    const current = list[index];
+    if (fromClipId && current && current.id !== fromClipId) return;
+    const upcoming = list[index + 1];
+    if (!upcoming) return;
+
+    autoAdvanceRef.current = true;
+    currentIndexRef.current = index + 1;
+    setCurrentIndex(index + 1);
+    void (async () => {
+      try {
+        if (!upcoming.hasUploadedAudio) {
+          await player.pause();
+          setError(`Upload audio for "${upcoming.trackName}" before playing it.`);
+          return;
+        }
+        setError(null);
+        await player.crossfadeToClip(
+          upcoming.id,
+          upcoming.audioRevision,
+          upcoming.startMs,
+          upcoming.endMs,
+          TRACK_FADE_MS,
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Playback failed");
+      } finally {
+        autoAdvanceRef.current = false;
+      }
+    })();
+  }, []);
+
   const clipPlayback = useClipPlayback({
     clipId: currentClip?.id ?? null,
     hasUploadedAudio: currentClip?.hasUploadedAudio ?? false,
     sessionId,
     audioRevision: currentClip?.audioRevision ?? null,
+    onClipEnded: advanceToNext,
   });
+  clipPlaybackRef.current = clipPlayback;
   const playback = useSimulatedPlaybackProgress(clipPlayback.playback);
 
   const clipDuration = currentClip ? currentClip.endMs - currentClip.startMs : 1;
@@ -101,6 +144,9 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   const missingAudio = currentClip != null && !currentClip.hasUploadedAudio;
   const actionLoading = clipPlayback.actionLoading;
   const nextClip = clips[currentIndex + 1] ?? null;
+  autoNextRef.current = autoNext;
+  clipsRef.current = clips;
+  currentIndexRef.current = currentIndex;
 
   useEffect(() => {
     if (!nextClip?.hasUploadedAudio) return;
@@ -109,42 +155,20 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
 
   useEffect(() => {
     if (!autoNext || autoAdvanceRef.current || actionLoading) return;
-    if (!isClipPlaying || !currentClip || !nextClip) return;
+    if (!currentClip || !nextClip) return;
     const remaining = clipDuration - progressInClip;
-    if (remaining > TRACK_FADE_MS) return;
-
-    autoAdvanceRef.current = true;
-    const upcoming = nextClip;
-    setCurrentIndex(currentIndex + 1);
-    void (async () => {
-      try {
-        if (!upcoming.hasUploadedAudio) {
-          await clipPlayback.pause();
-          setError(`Upload audio for "${upcoming.trackName}" before playing it.`);
-          return;
-        }
-        setError(null);
-        await clipPlayback.crossfadeToClip(
-          upcoming.id,
-          upcoming.audioRevision,
-          upcoming.startMs,
-          upcoming.endMs,
-          TRACK_FADE_MS,
-        );
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Playback failed");
-      } finally {
-        autoAdvanceRef.current = false;
-      }
-    })();
+    const reachedEnd =
+      !isClipPlaying && isCurrentTrack && progressInClip >= Math.max(0, clipDuration - 250);
+    if (!reachedEnd && (!isClipPlaying || remaining > TRACK_FADE_MS)) return;
+    advanceToNext(currentClip.id);
   }, [
     actionLoading,
+    advanceToNext,
     autoNext,
     clipDuration,
-    clipPlayback,
     currentClip,
-    currentIndex,
     isClipPlaying,
+    isCurrentTrack,
     nextClip,
     progressInClip,
   ]);
@@ -180,8 +204,10 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
     if (currentIndex >= clips.length - 1 || actionLoading || autoAdvanceRef.current) return;
     const next = currentIndex + 1;
     const clip = clips[next];
+    currentIndexRef.current = next;
     setCurrentIndex(next);
     if (autoNext && clip.hasUploadedAudio) {
+      autoAdvanceRef.current = true;
       setError(null);
       try {
         await clipPlayback.crossfadeToClip(
@@ -193,6 +219,8 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
         );
       } catch (err) {
         setError(err instanceof Error ? err.message : "Playback failed");
+      } finally {
+        autoAdvanceRef.current = false;
       }
       return;
     }
