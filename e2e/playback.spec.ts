@@ -138,5 +138,21 @@ test.describe("live playback", () => {
     await expect(page.getByRole("heading", { name: "Uploaded Song" })).toBeVisible();
     await expect(page.getByText("0:02 / 0:04 within clip")).toBeVisible();
     await expect(page.getByText("This track has no uploaded audio")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Reset", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "No Audio" })).toBeVisible();
+    await expect(page.getByText("0:00 / 0:30 within clip")).toBeVisible();
+    await expect
+      .poll(async () => {
+        const activity = await prisma.sessionUserActivity.findUnique({
+          where: { userId_sessionId: { userId: user.id, sessionId } },
+          select: { playbackClipId: true, playbackProgressMs: true },
+        });
+        return activity?.playbackClipId ?? null;
+      })
+      .toBeNull();
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "No Audio" })).toBeVisible();
   });
 });

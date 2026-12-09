@@ -57,7 +57,7 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   const currentIndexRef = useRef(0);
   const pendingResumeRef = useRef<PlaybackResume | null>(null);
   const [pendingResume, setPendingResume] = useState<PlaybackResume | null>(null);
-  const { snapshotRef, flush, noteSaved } = usePlaybackProgressSync(sessionId);
+  const { snapshotRef, flush, noteSaved, clearSaved } = usePlaybackProgressSync(sessionId);
 
   const loadSession = useCallback(async () => {
     begin();
@@ -300,6 +300,27 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
     await playCurrent(clips[prev], false);
   }
 
+  async function resetSession() {
+    const first = clips[0];
+    if (!first || actionLoading) return;
+    pendingResumeRef.current = null;
+    setPendingResume(null);
+    currentIndexRef.current = 0;
+    setCurrentIndex(0);
+    noteSaved(first.id, first.startMs);
+    snapshotRef.current = { clipId: first.id, progressMs: first.startMs, playing: false };
+    setError(null);
+    try {
+      await clipPlayback.stop();
+      await clearSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to reset playback");
+    }
+  }
+
+  const atSessionStart =
+    currentIndex === 0 && !isClipPlaying && progressInClip < 1000;
+
   if (!initialized) {
     if (loading) return <PlaybackPageSkeleton />;
     return null;
@@ -400,6 +421,14 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
             className="rounded-lg border border-zinc-300 px-4 py-2 disabled:opacity-50 dark:border-zinc-700"
           >
             Next
+          </button>
+          <button
+            type="button"
+            disabled={atSessionStart || actionLoading}
+            onClick={() => void resetSession()}
+            className="rounded-lg border border-zinc-300 px-4 py-2 disabled:opacity-50 dark:border-zinc-700"
+          >
+            Reset
           </button>
           <label className="ml-auto inline-flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
             <input

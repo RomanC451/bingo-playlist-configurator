@@ -538,6 +538,22 @@ export function useHtmlAudioPlayer({
     }
   }, []);
 
+  const stop = useCallback(async () => {
+    playbackGeneration.current += 1;
+    clipEndPauseRequested.current = true;
+    playbackArmedRef.current = false;
+    lastPlayContextRef.current = null;
+    activeClipIdRef.current = null;
+    clipBoundsRef.current = null;
+    setActionLoading(true);
+    try {
+      sharedAudio?.pause();
+      setPlayback(null);
+    } finally {
+      setActionLoading(false);
+    }
+  }, []);
+
   const resume = useCallback(async () => {
     if (!sharedAudio) return;
     playbackArmedRef.current = false;
@@ -659,6 +675,7 @@ export function useHtmlAudioPlayer({
     crossfadeToClip,
     playOrResumeClip,
     pause,
+    stop,
     resume,
     restartClip,
     seekClip,

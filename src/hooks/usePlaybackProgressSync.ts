@@ -11,9 +11,17 @@ export type PlaybackSnapshot = {
 export function usePlaybackProgressSync(sessionId: string) {
   const snapshotRef = useRef<PlaybackSnapshot | null>(null);
   const lastSavedRef = useRef<{ clipId: string; progressMs: number } | null>(null);
+  const saveRequestRef = useRef<AbortController | null>(null);
 
   const noteSaved = useCallback((clipId: string, progressMs: number) => {
     lastSavedRef.current = { clipId, progressMs: Math.max(0, Math.round(progressMs)) };
+  }, []);
+
+  const replaceSaveRequest = useCallback(() => {
+    saveRequestRef.current?.abort();
+    const controller = new AbortController();
+    saveRequestRef.current = controller;
+    return controller;
   }, []);
 
   const flush = useCallback(
@@ -27,12 +35,15 @@ export function usePlaybackProgressSync(sessionId: string) {
       if (last && last.clipId === snap.clipId && last.progressMs === progressMs) return;
 
       lastSavedRef.current = { clipId: snap.clipId, progressMs };
+      const controller = replaceSaveRequest();
       void fetch(`/api/playback/${sessionId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clipId: snap.clipId, progressMs }),
         keepalive: true,
-      }).catch(() => {
+        signal: controller.signal,
+      }).catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         if (
           lastSavedRef.current?.clipId === snap.clipId &&
           lastSavedRef.current.progressMs === progressMs
@@ -41,8 +52,19 @@ export function usePlaybackProgressSync(sessionId: string) {
         }
       });
     },
-    [sessionId],
+    [replaceSaveRequest, sessionId],
   );
+
+  const clearSaved = useCallback(async () => {
+    const controller = replaceSaveRequest();
+    const response = await fetch(`/api/playback/${sessionId}`, {
+      method: "DELETE",
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error("Failed to reset playback");
+    }
+  }, [replaceSaveRequest, sessionId]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -63,5 +85,5 @@ export function usePlaybackProgressSync(sessionId: string) {
     };
   }, [flush]);
 
-  return { snapshotRef, flush, noteSaved };
+  return { snapshotRef, flush, noteSaved, clearSaved };
 }

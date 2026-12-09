@@ -145,6 +145,7 @@ export function useClipPlayback({
       crossfadeToClip,
       playOrResumeClip,
       pause: htmlPlayer.pause,
+      stop: htmlPlayer.stop,
       resume: htmlPlayer.resume,
       restartClip,
       seekClip,

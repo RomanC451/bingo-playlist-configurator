@@ -3,7 +3,11 @@ import { z } from "zod";
 import { internalError } from "@/lib/api-errors";
 import { requireAuth } from "@/lib/api-auth";
 import { resolvePlaybackResume } from "@/lib/playback-resume";
-import { readPlaybackResume, savePlaybackResume } from "@/lib/playback-resume-store";
+import {
+  clearPlaybackResume,
+  readPlaybackResume,
+  savePlaybackResume,
+} from "@/lib/playback-resume-store";
 import { attachPlaybackRanges } from "@/lib/track-summaries";
 import { prisma } from "@/lib/db";
 import { hasUploadedAudio } from "@/lib/uploaded-audio";
@@ -118,5 +122,21 @@ export async function PATCH(request: Request, context: RouteContext) {
     const response = teamAccessResponse(err);
     if (response) return response;
     return internalError("Failed to save playback");
+  }
+}
+
+export async function DELETE(_request: Request, context: RouteContext) {
+  const { session, error } = await requireAuth();
+  if (error) return error;
+
+  const { sessionId } = await context.params;
+
+  try {
+    await clearPlaybackResume(session!.user!.id, sessionId);
+    return NextResponse.json({ resume: null });
+  } catch (err) {
+    const response = teamAccessResponse(err);
+    if (response) return response;
+    return internalError("Failed to reset playback");
   }
 }

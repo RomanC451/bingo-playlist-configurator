@@ -43,3 +43,11 @@ export async function savePlaybackResume(
 
   return true;
 }
+
+export async function clearPlaybackResume(userId: string, sessionId: string) {
+  await requireSessionAccess(sessionId, userId);
+  await prisma.sessionUserActivity.updateMany({
+    where: { userId, sessionId },
+    data: { playbackClipId: null, playbackProgressMs: null },
+  });
+}
