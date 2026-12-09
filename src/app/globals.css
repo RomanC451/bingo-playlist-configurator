@@ -43,6 +43,7 @@
   --font-display: var(--font-geist-sans);
   --animate-tutorial-bounce: tutorial-bounce 2s ease-in-out infinite;
   --animate-tutorial-ping: tutorial-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  --animate-playback-track-in: playback-track-in 600ms ease;
 
   @keyframes tutorial-bounce {
     0%,
@@ -69,6 +70,17 @@
     100% {
       transform: scale(2.75);
       opacity: 0;
+    }
+  }
+
+  @keyframes playback-track-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
     }
   }
 }

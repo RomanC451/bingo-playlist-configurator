@@ -18,7 +18,7 @@ export const playSessionTutorial: TutorialDefinition = {
       title: "Playback controls",
       target: "playback-controls",
       placement: "top",
-      body: "Play, pause, and advance clips. Press Next when you are ready to move to the next track.",
+      body: "Play, pause, and advance clips. Turn on Auto next to crossfade into the following track when a clip ends.",
     },
     {
       id: "now-playing",

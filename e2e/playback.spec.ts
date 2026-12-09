@@ -73,8 +73,14 @@ test.describe("live playback", () => {
     await expect(page.getByText("This track has no uploaded audio")).toBeVisible();
     await expect(page.getByRole("button", { name: "Play", exact: true })).toBeDisabled();
 
+    const autoNext = page.getByRole("checkbox", { name: "Auto next" });
+    await expect(autoNext).toBeVisible();
+    await expect(autoNext).not.toBeChecked();
+    await autoNext.check();
+
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Uploaded Song" })).toBeVisible();
+    await expect(page.locator("[data-tutorial='now-playing']")).toHaveClass(/playback-track-in/);
     await expect(page.getByText("Saved clip")).toBeVisible();
 
     await expect

@@ -14,6 +14,16 @@ type ClipBounds = {
 };
 
 let sharedAudio: HTMLAudioElement | null = null;
+let preloadAudio: HTMLAudioElement | null = null;
+let preloadClipId: string | null = null;
+let preloadUrl: string | null = null;
+
+function createAudioElement() {
+  const audio = new Audio();
+  audio.preload = "auto";
+  audio.volume = getSharedPlaybackVolume();
+  return audio;
+}
 
 function getSharedAudio() {
   if (typeof window === "undefined") {
@@ -21,13 +31,65 @@ function getSharedAudio() {
   }
 
   if (!sharedAudio) {
-    sharedAudio = new Audio();
-    sharedAudio.preload = "metadata";
-    sharedAudio.volume = getSharedPlaybackVolume();
+    sharedAudio = createAudioElement();
     registerHtmlAudioElement(sharedAudio);
   }
 
   return sharedAudio;
+}
+
+function waitForMetadata(audio: HTMLAudioElement) {
+  if (audio.error) {
+    return Promise.reject(new Error("Failed to load uploaded audio"));
+  }
+  if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
+    return Promise.resolve();
+  }
+
+  return new Promise<void>((resolve, reject) => {
+    const onLoaded = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error("Failed to load uploaded audio"));
+    };
+    const cleanup = () => {
+      audio.removeEventListener("loadedmetadata", onLoaded);
+      audio.removeEventListener("error", onError);
+    };
+    audio.addEventListener("loadedmetadata", onLoaded, { once: true });
+    audio.addEventListener("error", onError, { once: true });
+  });
+}
+
+function fadeElementVolumes(
+  outgoing: HTMLAudioElement | null,
+  incoming: HTMLAudioElement,
+  baseVolume: number,
+  fadeMs: number,
+) {
+  if (fadeMs <= 0) {
+    incoming.volume = baseVolume;
+    if (outgoing) outgoing.volume = 0;
+    return Promise.resolve();
+  }
+
+  return new Promise<void>((resolve) => {
+    const started = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - started) / fadeMs);
+      if (outgoing) outgoing.volume = baseVolume * (1 - t);
+      incoming.volume = baseVolume * t;
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else {
+        resolve();
+      }
+    };
+    requestAnimationFrame(step);
+  });
 }
 
 type HtmlAudioPlayerOptions = {
@@ -63,9 +125,74 @@ export function useHtmlAudioPlayer({
   const loadedClipIdRef = useRef<string | null>(null);
   const getStreamUrlRef = useRef(getStreamUrl);
   const getStreamHeadersRef = useRef(getStreamHeaders);
+  const detachListenersRef = useRef<(() => void) | null>(null);
+  const crossfadeActiveRef = useRef(false);
 
   getStreamUrlRef.current = getStreamUrl;
   getStreamHeadersRef.current = getStreamHeaders;
+
+  const bindSharedAudio = useCallback((audio: HTMLAudioElement) => {
+    detachListenersRef.current?.();
+    registerHtmlAudioElement(audio);
+    setReady(true);
+
+    const syncPlayback = () => {
+      if (crossfadeActiveRef.current) return;
+      const activeClipId = activeClipIdRef.current;
+      if (!activeClipId) {
+        setPlayback(null);
+        return;
+      }
+
+      setPlayback({
+        is_playing: !audio.paused && !audio.ended,
+        progress_ms: Number.isFinite(audio.currentTime)
+          ? Math.round(audio.currentTime * 1000)
+          : null,
+        item: { id: activeClipId },
+      });
+    };
+
+    const onTimeUpdate = () => {
+      if (crossfadeActiveRef.current) return;
+      syncPlayback();
+      const bounds = clipBoundsRef.current;
+      if (!bounds || clipEndPauseRequested.current || audio.paused) {
+        return;
+      }
+
+      const progressMs = Math.round(audio.currentTime * 1000);
+      if (progressMs >= bounds.endMs) {
+        clipEndPauseRequested.current = true;
+        audio.pause();
+        audio.currentTime = bounds.endMs / 1000;
+        syncPlayback();
+      }
+    };
+
+    const onPlay = () => syncPlayback();
+    const onPause = () => syncPlayback();
+    const onEnded = () => syncPlayback();
+    const onError = () => {
+      if (crossfadeActiveRef.current) return;
+      setError("Failed to play uploaded audio");
+      syncPlayback();
+    };
+
+    audio.addEventListener("timeupdate", onTimeUpdate);
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("ended", onEnded);
+    audio.addEventListener("error", onError);
+
+    detachListenersRef.current = () => {
+      audio.removeEventListener("timeupdate", onTimeUpdate);
+      audio.removeEventListener("play", onPlay);
+      audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("error", onError);
+    };
+  }, []);
 
   const previousAudioRevisionRef = useRef<string | null | undefined>(undefined);
   const previousClipIdRef = useRef<string | null | undefined>(undefined);
@@ -110,71 +237,76 @@ export function useHtmlAudioPlayer({
 
     const audio = getSharedAudio();
     if (!audio) return;
-
-    registerHtmlAudioElement(audio);
-    setReady(true);
-
-    const syncPlayback = () => {
-      const clipId = activeClipIdRef.current;
-      if (!clipId) {
-        setPlayback(null);
-        return;
-      }
-
-      setPlayback({
-        is_playing: !audio.paused && !audio.ended,
-        progress_ms: Number.isFinite(audio.currentTime)
-          ? Math.round(audio.currentTime * 1000)
-          : null,
-        item: { id: clipId },
-      });
-    };
-
-    const onTimeUpdate = () => {
-      syncPlayback();
-      const bounds = clipBoundsRef.current;
-      if (!bounds || clipEndPauseRequested.current || audio.paused) {
-        return;
-      }
-
-      const progressMs = Math.round(audio.currentTime * 1000);
-      if (progressMs >= bounds.endMs) {
-        clipEndPauseRequested.current = true;
-        audio.pause();
-        audio.currentTime = bounds.endMs / 1000;
-        syncPlayback();
-      }
-    };
-
-    const onPlay = () => syncPlayback();
-    const onPause = () => syncPlayback();
-    const onEnded = () => syncPlayback();
-    const onError = () => {
-      setError("Failed to play uploaded audio");
-      syncPlayback();
-    };
-
-    audio.addEventListener("timeupdate", onTimeUpdate);
-    audio.addEventListener("play", onPlay);
-    audio.addEventListener("pause", onPause);
-    audio.addEventListener("ended", onEnded);
-    audio.addEventListener("error", onError);
+    bindSharedAudio(audio);
 
     return () => {
-      audio.removeEventListener("timeupdate", onTimeUpdate);
-      audio.removeEventListener("play", onPlay);
-      audio.removeEventListener("pause", onPause);
-      audio.removeEventListener("ended", onEnded);
-      audio.removeEventListener("error", onError);
+      detachListenersRef.current?.();
+      detachListenersRef.current = null;
     };
-  }, [enabled]);
+  }, [bindSharedAudio, enabled]);
 
   const activeLoadRef = useRef<{
     clipId: string;
     promise: Promise<HTMLAudioElement>;
   } | null>(null);
 
+  const preloadClip = useCallback((clipId: string, streamUrl: string) => {
+    if (!clipId || !streamUrl || typeof window === "undefined") return;
+    if (getStreamHeadersRef.current?.()) return;
+    if (loadedClipIdRef.current === clipId && sharedAudio?.src) return;
+    if (
+      preloadClipId === clipId &&
+      preloadUrl === streamUrl &&
+      preloadAudio &&
+      !preloadAudio.error
+    ) {
+      return;
+    }
+
+    if (!preloadAudio || preloadAudio === sharedAudio) {
+      preloadAudio = createAudioElement();
+    }
+
+    preloadAudio.pause();
+    preloadAudio.preload = "auto";
+    preloadAudio.volume = 0;
+    preloadClipId = clipId;
+    preloadUrl = streamUrl;
+    preloadAudio.src = streamUrl;
+    preloadAudio.load();
+  }, []);
+
   const ensureLoaded = useCallback(async (clipId: string) => {
+    const playing = getSharedAudio();
+    if (!playing) {
+      throw new Error("Audio playback is not available");
+    }
+
+    if (
+      preloadClipId === clipId &&
+      preloadAudio &&
+      preloadAudio !== playing &&
+      !preloadAudio.error
+    ) {
+      const incoming = preloadAudio;
+      const outgoing = sharedAudio;
+      preloadAudio = outgoing && outgoing !== incoming ? outgoing : null;
+      preloadClipId = null;
+      preloadUrl = null;
+      if (outgoing && outgoing !== incoming) {
+        outgoing.pause();
+        outgoing.volume = getSharedPlaybackVolume();
+        outgoing.removeAttribute("src");
+        outgoing.load();
+      }
+      sharedAudio = incoming;
+      incoming.volume = getSharedPlaybackVolume();
+      bindSharedAudio(incoming);
+      await waitForMetadata(incoming);
+      loadedClipIdRef.current = clipId;
+      return incoming;
+    }
+
     const audio = getSharedAudio();
     if (!audio) {
       throw new Error("Audio playback is not available");
@@ -241,7 +373,7 @@ export function useHtmlAudioPlayer({
         activeLoadRef.current = null;
       }
     }
-  }, []);
+  }, [bindSharedAudio]);
 
   const playClip = useCallback(
     async (clipId: string, startMs: number, endMs: number) => {
@@ -279,6 +411,93 @@ export function useHtmlAudioPlayer({
       }
     },
     [ensureLoaded],
+  );
+
+  const crossfadeToClip = useCallback(
+    async (clipId: string, streamUrl: string, startMs: number, endMs: number, fadeMs: number) => {
+      const generation = ++playbackGeneration.current;
+      clipEndPauseRequested.current = true;
+      setActionLoading(true);
+      setError(null);
+      crossfadeActiveRef.current = true;
+
+      try {
+        preloadClip(clipId, streamUrl);
+        const incoming = preloadAudio;
+        if (!incoming || preloadClipId !== clipId || incoming.error) {
+          crossfadeActiveRef.current = false;
+          await playClip(clipId, startMs, endMs);
+          return;
+        }
+
+        await waitForMetadata(incoming);
+        if (generation !== playbackGeneration.current) {
+          crossfadeActiveRef.current = false;
+          return;
+        }
+
+        const outgoing = sharedAudio && sharedAudio !== incoming ? sharedAudio : null;
+        const baseVolume = getSharedPlaybackVolume();
+        incoming.currentTime = startMs / 1000;
+        incoming.volume = 0;
+        await incoming.play();
+        if (generation !== playbackGeneration.current) {
+          crossfadeActiveRef.current = false;
+          incoming.pause();
+          return;
+        }
+
+        activeClipIdRef.current = clipId;
+        clipBoundsRef.current = { startMs, endMs };
+        setPlayback({
+          is_playing: true,
+          progress_ms: startMs,
+          item: { id: clipId },
+        });
+
+        await fadeElementVolumes(outgoing, incoming, baseVolume, fadeMs);
+        if (generation !== playbackGeneration.current) {
+          crossfadeActiveRef.current = false;
+          incoming.pause();
+          return;
+        }
+
+        if (outgoing) {
+          outgoing.pause();
+          outgoing.volume = baseVolume;
+          outgoing.removeAttribute("src");
+          outgoing.load();
+        }
+
+        preloadAudio = outgoing;
+        preloadClipId = null;
+        preloadUrl = null;
+        sharedAudio = incoming;
+        incoming.volume = baseVolume;
+        loadedClipIdRef.current = clipId;
+        lastPlayContextRef.current = { clipId, startMs, endMs };
+        clipEndPauseRequested.current = false;
+        crossfadeActiveRef.current = false;
+        bindSharedAudio(incoming);
+        setPlayback({
+          is_playing: true,
+          progress_ms: Math.round(incoming.currentTime * 1000),
+          item: { id: clipId },
+        });
+      } catch (err) {
+        if (generation !== playbackGeneration.current) return;
+        crossfadeActiveRef.current = false;
+        const message = err instanceof Error ? err.message : "Playback failed";
+        setError(message);
+        throw err;
+      } finally {
+        if (generation === playbackGeneration.current) {
+          crossfadeActiveRef.current = false;
+          setActionLoading(false);
+        }
+      }
+    },
+    [bindSharedAudio, playClip, preloadClip],
   );
 
   const pause = useCallback(async () => {
@@ -402,6 +621,8 @@ export function useHtmlAudioPlayer({
     error,
     actionLoading,
     playClip,
+    preloadClip,
+    crossfadeToClip,
     playOrResumeClip,
     pause,
     resume,

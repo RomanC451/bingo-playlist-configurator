@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSimulatedPlaybackProgress } from "@/hooks/useSimulatedPlaybackProgress";
 import { useRecordSessionWork } from "@/hooks/useRecordSessionWork";
@@ -38,6 +38,9 @@ interface PlaybackControlsProps {
   sessionId: string;
 }
 
+const AUTO_NEXT_KEY = "playback-auto-next";
+const TRACK_FADE_MS = 600;
+
 export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   useRecordSessionWork(sessionId);
   const [session, setSession] = useState<BingoSession | null>(null);
@@ -45,6 +48,8 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   const [initialized, setInitialized] = useState(false);
   const { loading, begin, end } = useDelayedLoading();
   const [error, setError] = useState<string | null>(null);
+  const [autoNext, setAutoNext] = useState(false);
+  const autoAdvanceRef = useRef(false);
 
   const loadSession = useCallback(async () => {
     begin();
@@ -71,6 +76,10 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
     void loadSession();
   }, [loadSession]);
 
+  useEffect(() => {
+    setAutoNext(window.localStorage.getItem(AUTO_NEXT_KEY) === "1");
+  }, []);
+
   const clips = session?.trackClips ?? [];
   const currentClip = clips[currentIndex];
   const clipPlayback = useClipPlayback({
@@ -91,6 +100,54 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   const isClipPlaying = isCurrentTrack && !!playback?.is_playing;
   const missingAudio = currentClip != null && !currentClip.hasUploadedAudio;
   const actionLoading = clipPlayback.actionLoading;
+  const nextClip = clips[currentIndex + 1] ?? null;
+
+  useEffect(() => {
+    if (!nextClip?.hasUploadedAudio) return;
+    clipPlayback.preloadClip(nextClip.id, nextClip.audioRevision);
+  }, [clipPlayback, nextClip]);
+
+  useEffect(() => {
+    if (!autoNext || autoAdvanceRef.current || actionLoading) return;
+    if (!isClipPlaying || !currentClip || !nextClip) return;
+    const remaining = clipDuration - progressInClip;
+    if (remaining > TRACK_FADE_MS) return;
+
+    autoAdvanceRef.current = true;
+    const upcoming = nextClip;
+    setCurrentIndex(currentIndex + 1);
+    void (async () => {
+      try {
+        if (!upcoming.hasUploadedAudio) {
+          await clipPlayback.pause();
+          setError(`Upload audio for "${upcoming.trackName}" before playing it.`);
+          return;
+        }
+        setError(null);
+        await clipPlayback.crossfadeToClip(
+          upcoming.id,
+          upcoming.audioRevision,
+          upcoming.startMs,
+          upcoming.endMs,
+          TRACK_FADE_MS,
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Playback failed");
+      } finally {
+        autoAdvanceRef.current = false;
+      }
+    })();
+  }, [
+    actionLoading,
+    autoNext,
+    clipDuration,
+    clipPlayback,
+    currentClip,
+    currentIndex,
+    isClipPlaying,
+    nextClip,
+    progressInClip,
+  ]);
 
   async function playCurrent(clip: TrackClip, resume: boolean) {
     if (!clip.hasUploadedAudio) {
@@ -120,10 +177,26 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   }
 
   async function goNext() {
-    if (currentIndex >= clips.length - 1 || actionLoading) return;
+    if (currentIndex >= clips.length - 1 || actionLoading || autoAdvanceRef.current) return;
     const next = currentIndex + 1;
+    const clip = clips[next];
     setCurrentIndex(next);
-    await playCurrent(clips[next], false);
+    if (autoNext && clip.hasUploadedAudio) {
+      setError(null);
+      try {
+        await clipPlayback.crossfadeToClip(
+          clip.id,
+          clip.audioRevision,
+          clip.startMs,
+          clip.endMs,
+          TRACK_FADE_MS,
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Playback failed");
+      }
+      return;
+    }
+    await playCurrent(clip, false);
   }
 
   async function goBack() {
@@ -179,7 +252,10 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
       )}
 
       <div
-        className="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950"
+        key={currentClip.id}
+        className={`rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950 ${
+          autoNext ? "animate-playback-track-in" : ""
+        }`}
         data-tutorial="now-playing"
       >
         <p className="text-sm text-zinc-500">
@@ -231,6 +307,19 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
           >
             Next
           </button>
+          <label className="ml-auto inline-flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
+            <input
+              type="checkbox"
+              className="size-4 accent-emerald-600"
+              checked={autoNext}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setAutoNext(checked);
+                window.localStorage.setItem(AUTO_NEXT_KEY, checked ? "1" : "0");
+              }}
+            />
+            Auto next
+          </label>
         </div>
       </div>
 

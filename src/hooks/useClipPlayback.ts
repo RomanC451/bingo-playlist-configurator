@@ -31,8 +31,8 @@ export function useClipPlayback({
 }: ClipPlaybackOptions) {
   const useUploadedAudio = hasUploadedAudio && Boolean(clipId);
 
-  const getStreamUrl = useCallback(
-    (targetClipId: string) => {
+  const buildStreamUrl = useCallback(
+    (targetClipId: string, revision: string | null) => {
       let base: string;
       if (reviewShareToken) {
         base = publicReviewAudioStreamPath(reviewShareToken, targetClipId, guestId);
@@ -43,11 +43,16 @@ export function useClipPlayback({
       } else {
         throw new Error("Missing stream context");
       }
-      if (!audioRevision) return base;
+      if (!revision) return base;
       const separator = base.includes("?") ? "&" : "?";
-      return `${base}${separator}v=${encodeURIComponent(audioRevision)}`;
+      return `${base}${separator}v=${encodeURIComponent(revision)}`;
     },
-    [audioRevision, guestId, reviewShareToken, sessionId, shareToken],
+    [guestId, reviewShareToken, sessionId, shareToken],
+  );
+
+  const getStreamUrl = useCallback(
+    (targetClipId: string) => buildStreamUrl(targetClipId, audioRevision),
+    [audioRevision, buildStreamUrl],
   );
 
   const htmlPlayer = useHtmlAudioPlayer({
@@ -56,6 +61,36 @@ export function useClipPlayback({
     clipId,
     audioRevision,
   });
+
+  const preloadClip = useCallback(
+    (targetClipId: string, revision: string | null) => {
+      if (!targetClipId) return;
+      htmlPlayer.preloadClip(targetClipId, buildStreamUrl(targetClipId, revision));
+    },
+    [buildStreamUrl, htmlPlayer],
+  );
+
+  const crossfadeToClip = useCallback(
+    async (
+      targetClipId: string,
+      revision: string | null,
+      startMs: number,
+      endMs: number,
+      fadeMs: number,
+    ) => {
+      if (!targetClipId) {
+        throw new Error("Upload audio to preview this clip");
+      }
+      await htmlPlayer.crossfadeToClip(
+        targetClipId,
+        buildStreamUrl(targetClipId, revision),
+        startMs,
+        endMs,
+        fadeMs,
+      );
+    },
+    [buildStreamUrl, htmlPlayer],
+  );
 
   const playClip = useCallback(
     async (targetClipId: string, startMs: number, endMs: number) => {
@@ -102,6 +137,8 @@ export function useClipPlayback({
       error: htmlPlayer.error,
       actionLoading: htmlPlayer.actionLoading,
       playClip,
+      preloadClip,
+      crossfadeToClip,
       playOrResumeClip,
       pause: htmlPlayer.pause,
       resume: htmlPlayer.resume,
@@ -114,6 +151,15 @@ export function useClipPlayback({
       usesUploadedAudio: useUploadedAudio,
       htmlPlayer,
     }),
-    [htmlPlayer, playClip, playOrResumeClip, restartClip, seekClip, useUploadedAudio],
+    [
+      crossfadeToClip,
+      htmlPlayer,
+      playClip,
+      playOrResumeClip,
+      preloadClip,
+      restartClip,
+      seekClip,
+      useUploadedAudio,
+    ],
   );
 }
