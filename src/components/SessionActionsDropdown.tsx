@@ -3,6 +3,7 @@
 import {
   BarChart3,
   ClipboardCheck,
+  Headphones,
   Link2,
   MessageSquareWarning,
   MoreVertical,
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ClipGuessSettingsDialog } from "@/components/ClipGuessSettingsDialog";
 import { GuestReviewSettingsDialog } from "@/components/GuestReviewSettingsDialog";
+import { PlaybackShareSettingsDialog } from "@/components/PlaybackShareSettingsDialog";
 import {
   SessionAudioUploadTrigger,
   type SessionAudioUploadTriggerHandle,
@@ -50,6 +52,7 @@ export function SessionActionsDropdown({
   const uploadRef = useRef<SessionAudioUploadTriggerHandle>(null);
   const [clipGuessOpen, setClipGuessOpen] = useState(false);
   const [guestReviewOpen, setGuestReviewOpen] = useState(false);
+  const [playbackShareOpen, setPlaybackShareOpen] = useState(false);
   const hasInlineUpload = uploadTracks != null && onUploadComplete != null;
 
   const handleTutorialAction = useCallback(
@@ -116,6 +119,10 @@ export function SessionActionsDropdown({
           <Music2 className="size-4 shrink-0" aria-hidden="true" />
           Open play session
         </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setPlaybackShareOpen(true)}>
+          <Headphones className="size-4 shrink-0" aria-hidden="true" />
+          Public playback
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setClipGuessOpen(true)}>
           <Link2 className="size-4 shrink-0" aria-hidden="true" />
           ClipGuess
@@ -140,6 +147,11 @@ export function SessionActionsDropdown({
         sessionId={sessionId}
         open={guestReviewOpen}
         onClose={() => setGuestReviewOpen(false)}
+      />
+      <PlaybackShareSettingsDialog
+        sessionId={sessionId}
+        open={playbackShareOpen}
+        onClose={() => setPlaybackShareOpen(false)}
       />
       {hasInlineUpload ? (
         <SessionAudioUploadTrigger

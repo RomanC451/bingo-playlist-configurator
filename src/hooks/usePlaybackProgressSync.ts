@@ -8,7 +8,11 @@ export type PlaybackSnapshot = {
   playing: boolean;
 };
 
-export function usePlaybackProgressSync(sessionId: string) {
+export function usePlaybackProgressSync(
+  sessionId: string,
+  options?: { enabled?: boolean },
+) {
+  const enabled = options?.enabled ?? true;
   const snapshotRef = useRef<PlaybackSnapshot | null>(null);
   const lastSavedRef = useRef<{ clipId: string; progressMs: number } | null>(null);
   const saveRequestRef = useRef<AbortController | null>(null);
@@ -27,6 +31,7 @@ export function usePlaybackProgressSync(sessionId: string) {
   const flush = useCallback(
     (override?: PlaybackSnapshot) => {
       if (override) snapshotRef.current = override;
+      if (!enabled) return;
       const snap = snapshotRef.current;
       if (!snap) return;
 
@@ -52,10 +57,11 @@ export function usePlaybackProgressSync(sessionId: string) {
         }
       });
     },
-    [replaceSaveRequest, sessionId],
+    [enabled, replaceSaveRequest, sessionId],
   );
 
   const clearSaved = useCallback(async () => {
+    if (!enabled) return;
     const controller = replaceSaveRequest();
     const response = await fetch(`/api/playback/${sessionId}`, {
       method: "DELETE",
@@ -64,9 +70,10 @@ export function usePlaybackProgressSync(sessionId: string) {
     if (!response.ok) {
       throw new Error("Failed to reset playback");
     }
-  }, [replaceSaveRequest, sessionId]);
+  }, [enabled, replaceSaveRequest, sessionId]);
 
   useEffect(() => {
+    if (!enabled) return;
     const id = window.setInterval(() => {
       if (snapshotRef.current?.playing) flush();
     }, 5000);
@@ -83,7 +90,7 @@ export function usePlaybackProgressSync(sessionId: string) {
       window.removeEventListener("pagehide", onHide);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [flush]);
+  }, [enabled, flush]);
 
   return { snapshotRef, flush, noteSaved, clearSaved };
 }

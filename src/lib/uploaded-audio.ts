@@ -106,6 +106,10 @@ export function publicReviewAudioStreamPath(
   return `${base}?${params.toString()}`;
 }
 
+export function publicPlaybackAudioStreamPath(shareToken: string, clipId: string) {
+  return `/api/public/playback/${encodeURIComponent(shareToken)}/audio/${encodeURIComponent(clipId)}`;
+}
+
 export function playbackItemId(clip: { id: string }) {
   return clip.id;
 }

@@ -37,32 +37,42 @@ interface BingoSession {
 }
 
 interface PlaybackControlsProps {
-  sessionId: string;
+  sessionId?: string;
+  /** Public share token. Guests hear every clip with auto-next and no account. */
+  publicShareToken?: string;
 }
 
 const AUTO_NEXT_KEY = "playback-auto-next";
 const TRACK_FADE_MS = 600;
 
-export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
-  useRecordSessionWork(sessionId);
+export function PlaybackControls({ sessionId, publicShareToken }: PlaybackControlsProps) {
+  const isPublic = Boolean(publicShareToken);
+  useRecordSessionWork(isPublic ? undefined : sessionId);
   const [session, setSession] = useState<BingoSession | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [initialized, setInitialized] = useState(false);
+  const [started, setStarted] = useState(!isPublic);
   const { loading, begin, end } = useDelayedLoading();
   const [error, setError] = useState<string | null>(null);
-  const [autoNext, setAutoNext] = useState(false);
+  const [autoNext, setAutoNext] = useState(isPublic);
   const autoAdvanceRef = useRef(false);
-  const autoNextRef = useRef(false);
+  const autoNextRef = useRef(isPublic);
   const clipsRef = useRef<TrackClip[]>([]);
   const currentIndexRef = useRef(0);
   const pendingResumeRef = useRef<PlaybackResume | null>(null);
   const [pendingResume, setPendingResume] = useState<PlaybackResume | null>(null);
-  const { snapshotRef, flush, noteSaved, clearSaved } = usePlaybackProgressSync(sessionId);
+  const { snapshotRef, flush, noteSaved, clearSaved } = usePlaybackProgressSync(
+    sessionId ?? "",
+    { enabled: !isPublic },
+  );
 
   const loadSession = useCallback(async () => {
     begin();
     try {
-      const res = await fetch(`/api/playback/${sessionId}`);
+      const endpoint = publicShareToken
+        ? `/api/public/playback/${encodeURIComponent(publicShareToken)}`
+        : `/api/playback/${sessionId}`;
+      const res = await fetch(endpoint);
       const json = await readJsonResponse<{
         session?: BingoSession;
         resume?: PlaybackResume | null;
@@ -103,15 +113,16 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
       setInitialized(true);
       end();
     }
-  }, [begin, end, noteSaved, sessionId]);
+  }, [begin, end, noteSaved, publicShareToken, sessionId]);
 
   useEffect(() => {
     void loadSession();
   }, [loadSession]);
 
   useEffect(() => {
+    if (isPublic) return;
     setAutoNext(window.localStorage.getItem(AUTO_NEXT_KEY) === "1");
-  }, []);
+  }, [isPublic]);
 
   const clips = session?.trackClips ?? [];
   const currentClip = clips[currentIndex];
@@ -159,7 +170,8 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   const clipPlayback = useClipPlayback({
     clipId: currentClip?.id ?? null,
     hasUploadedAudio: currentClip?.hasUploadedAudio ?? false,
-    sessionId,
+    sessionId: isPublic ? undefined : sessionId,
+    playbackShareToken: publicShareToken,
     audioRevision: currentClip?.audioRevision ?? null,
     onClipEnded: advanceToNext,
   });
@@ -327,20 +339,50 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   }
 
   if (!session) {
-    return (
+    const message = (
       <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
         {error ?? "Unable to load session"}
       </div>
     );
+    if (!isPublic) return message;
+    return <div className="mx-auto w-full max-w-lg px-4 py-16">{message}</div>;
   }
 
   if (clips.length === 0) {
-    return (
+    const message = (
       <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-800">
-        This session has no tracks.{" "}
-        <Link href={`/sessions/${sessionId}/edit`} className="underline">
-          Edit session
-        </Link>
+        This session has no tracks.
+        {isPublic || !sessionId ? null : (
+          <>
+            {" "}
+            <Link href={`/sessions/${sessionId}/edit`} className="underline">
+              Edit session
+            </Link>
+          </>
+        )}
+      </div>
+    );
+    if (!isPublic) return message;
+    return <div className="mx-auto w-full max-w-lg px-4 py-16">{message}</div>;
+  }
+
+  if (isPublic && !started) {
+    const clip = clips[currentIndex] ?? clips[0];
+    return (
+      <div className="mx-auto flex min-h-[70vh] w-full max-w-lg items-center px-4 py-12">
+        <div className="w-full rounded-2xl border border-border/80 bg-card p-8 text-center shadow-sm shadow-emerald-950/5 dark:shadow-none">
+          <h1 className="text-2xl font-semibold tracking-tight">{session.name}</h1>
+          <button
+            type="button"
+            onClick={() => {
+              setStarted(true);
+              if (clip) void playCurrent(clip, false);
+            }}
+            className="mt-8 w-full rounded-lg bg-emerald-600 py-3 text-sm font-medium text-white transition-colors hover:bg-emerald-700"
+          >
+            Play
+          </button>
+        </div>
       </div>
     );
   }
@@ -348,17 +390,19 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
   const visibleError = error ?? clipPlayback.error;
 
   return (
-    <div className="space-y-6">
+    <div className={isPublic ? "mx-auto w-full max-w-3xl space-y-6 px-4 py-8" : "space-y-6"}>
       {missingAudio && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
           <p className="font-medium">This track has no uploaded audio</p>
-          <p className="mt-1 text-sm">
-            Upload the song on the{" "}
-            <Link href={`/sessions/${sessionId}/edit`} className="underline">
-              session editor
-            </Link>{" "}
-            before playing it.
-          </p>
+          {isPublic || !sessionId ? null : (
+            <p className="mt-1 text-sm">
+              Upload the song on the{" "}
+              <Link href={`/sessions/${sessionId}/edit`} className="underline">
+                session editor
+              </Link>{" "}
+              before playing it.
+            </p>
+          )}
         </div>
       )}
 
@@ -430,25 +474,29 @@ export function PlaybackControls({ sessionId }: PlaybackControlsProps) {
           >
             Reset
           </button>
-          <label className="ml-auto inline-flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
-            <input
-              type="checkbox"
-              className="size-4 accent-emerald-600"
-              checked={autoNext}
-              onChange={(event) => {
-                const checked = event.target.checked;
-                setAutoNext(checked);
-                window.localStorage.setItem(AUTO_NEXT_KEY, checked ? "1" : "0");
-              }}
-            />
-            Auto next
-          </label>
+          {isPublic ? null : (
+            <label className="ml-auto inline-flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
+              <input
+                type="checkbox"
+                className="size-4 accent-emerald-600"
+                checked={autoNext}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setAutoNext(checked);
+                  window.localStorage.setItem(AUTO_NEXT_KEY, checked ? "1" : "0");
+                }}
+              />
+              Auto next
+            </label>
+          )}
         </div>
       </div>
 
-      <Link href={`/sessions/${sessionId}/edit`} className="text-sm text-emerald-600 hover:underline">
-        Back to editor
-      </Link>
+      {isPublic || !sessionId ? null : (
+        <Link href={`/sessions/${sessionId}/edit`} className="text-sm text-emerald-600 hover:underline">
+          Back to editor
+        </Link>
+      )}
     </div>
   );
 }

@@ -123,6 +123,8 @@ model BingoSession {
   guessShareToken       String?  @unique
   reviewShareEnabled    Boolean  @default(false)
   reviewShareToken      String?  @unique
+  playbackShareEnabled  Boolean  @default(false)
+  playbackShareToken    String?  @unique
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 

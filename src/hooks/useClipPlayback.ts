@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from "react";
 import {
   publicGuessAudioStreamPath,
+  publicPlaybackAudioStreamPath,
   publicReviewAudioStreamPath,
   sessionTrackAudioStreamPath,
 } from "@/lib/uploaded-audio";
@@ -15,6 +16,8 @@ export type ClipPlaybackOptions = {
   shareToken?: string | null;
   /** Public guest-review share token (mutually exclusive with ClipGuess shareToken). */
   reviewShareToken?: string | null;
+  /** Public live-playback share token. */
+  playbackShareToken?: string | null;
   guestId?: string | null;
   /** Cache-bust stream URL / player when uploaded audio is replaced. */
   audioRevision?: string | null;
@@ -28,6 +31,7 @@ export function useClipPlayback({
   sessionId,
   shareToken,
   reviewShareToken,
+  playbackShareToken,
   guestId,
   audioRevision = null,
   onClipEnded,
@@ -41,6 +45,8 @@ export function useClipPlayback({
         base = publicReviewAudioStreamPath(reviewShareToken, targetClipId, guestId);
       } else if (shareToken) {
         base = publicGuessAudioStreamPath(shareToken, targetClipId, guestId);
+      } else if (playbackShareToken) {
+        base = publicPlaybackAudioStreamPath(playbackShareToken, targetClipId);
       } else if (sessionId) {
         base = sessionTrackAudioStreamPath(sessionId, targetClipId);
       } else {
@@ -50,7 +56,7 @@ export function useClipPlayback({
       const separator = base.includes("?") ? "&" : "?";
       return `${base}${separator}v=${encodeURIComponent(revision)}`;
     },
-    [guestId, reviewShareToken, sessionId, shareToken],
+    [guestId, playbackShareToken, reviewShareToken, sessionId, shareToken],
   );
 
   const getStreamUrl = useCallback(
