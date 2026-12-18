@@ -117,6 +117,19 @@ export async function getAudioStream(key: string, rangeHeader?: string | null) {
   };
 }
 
+export async function putStoredObject(key: string, body: Uint8Array, contentType: string) {
+  const client = getS3Client();
+  const bucket = getBucketName();
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+    }),
+  );
+}
+
 export async function deleteAudioObject(key: string) {
   const client = getS3Client();
   const bucket = getBucketName();
