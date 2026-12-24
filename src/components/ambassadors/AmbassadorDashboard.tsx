@@ -573,7 +573,9 @@ function useDialogFocus(open: boolean, panelRef: RefObject<HTMLElement | null>) 
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     function focusable() {
-      return [...panel.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href]")].filter(
+      const root = panelRef.current;
+      if (!root) return [];
+      return [...root.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href]")].filter(
         (element) => !element.hasAttribute("disabled") && element.tabIndex !== -1,
       );
     }
