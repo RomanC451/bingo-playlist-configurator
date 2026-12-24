@@ -21,6 +21,11 @@ export function LandingPage() {
             <span className="sm:hidden">Bingo Playlist</span>
           </Link>
           <div className="flex items-center gap-2 sm:gap-3">
+            <Link href="/ambassador/login">
+              <Button variant="ghost" size="sm">
+                Ambassadors
+              </Button>
+            </Link>
             <Link href="/login">
               <Button variant="ghost" size="sm">
                 Sign in

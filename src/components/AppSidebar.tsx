@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Wrench, X } from "lucide-react";
 import { TeamSwitcher } from "@/components/TeamSwitcher";
@@ -39,6 +39,12 @@ const navItems = [
     label: "Editions",
     isActive: (pathname: string) =>
       pathname === "/editions" || pathname.startsWith("/editions/"),
+  },
+  {
+    href: "/ambassadors",
+    label: "Ambassadors",
+    isActive: (pathname: string) =>
+      pathname === "/ambassadors" || pathname.startsWith("/ambassadors/"),
   },
 ] as const;
 
@@ -88,11 +94,22 @@ function EditionsIcon() {
   );
 }
 
+function AmbassadorsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1" />
+      <circle cx="9.5" cy="8" r="3" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M20 19v-1a3.5 3.5 0 00-2.5-3.35M16.5 5.2a3 3 0 010 5.6" />
+    </svg>
+  );
+}
+
 function navIcon(label: string) {
   if (label === "Home") return <HomeIcon />;
   if (label === "Teams") return <TeamsIcon />;
   if (label === "Bingo sessions") return <SessionsIcon />;
   if (label === "Editions") return <EditionsIcon />;
+  if (label === "Ambassadors") return <AmbassadorsIcon />;
   return null;
 }
 
@@ -211,6 +228,20 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const [canManageAmbassadors, setCanManageAmbassadors] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const response = await fetch("/api/ambassadors/access");
+      if (!response.ok) return;
+      const body = (await response.json()) as { allowed?: boolean };
+      if (!cancelled) setCanManageAmbassadors(Boolean(body.allowed));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const profileActive = pathname.startsWith("/profile");
   const displayName = session?.user?.name ?? session?.user?.email ?? "Profile";
   const avatarLabel = session?.user?.name ?? session?.user?.email ?? "?";
@@ -303,7 +334,7 @@ export function AppSidebar({
         </div>
 
         <nav className={cn("flex-1 space-y-1 py-4", expanded ? "px-3" : "px-2")}>
-          {navItems.map((item) => {
+          {navItems.filter((item) => item.href !== "/ambassadors" || canManageAmbassadors).map((item) => {
             const active = item.isActive(pathname);
             return (
               <Link

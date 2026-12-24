@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { internalError } from "@/lib/api-errors";
-import { requireAuth } from "@/lib/api-auth";
+import { requireAmbassadorOrganizer } from "@/lib/ambassadors/organizer";
 import { editionImportSummary } from "@/lib/editions/edition-summary";
 import { parseEditionWorkbook } from "@/lib/editions/parse-edition";
 import { replaceEditionRows } from "@/lib/editions/replace-edition";
@@ -13,7 +13,7 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 export async function POST(request: Request, context: RouteContext) {
-  const { session, error } = await requireAuth();
+  const { session, error } = await requireAmbassadorOrganizer();
   if (error) return error;
 
   const { id } = await context.params;
