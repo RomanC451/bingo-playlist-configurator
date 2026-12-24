@@ -36,6 +36,8 @@ model User {
   activeTeamId          String?
   activeTeam            Team?   @relation("UserActiveTeam", fields: [activeTeamId], references: [id], onDelete: SetNull)
   bingoEditionsUploaded BingoEdition[]
+  ambassadorsReviewed   Ambassador[]       @relation("AmbassadorReviewedBy")
+  ambassadorActionsReviewed AmbassadorAction[] @relation("AmbassadorActionReviewedBy")
 }
 
 model Account {
@@ -335,6 +337,7 @@ model BingoEdition {
   expenses      BingoEditionExpense[]
   incomes       BingoEditionIncome[]
   sponsorships  BingoEditionSponsorship[]
+  ambassadorActions AmbassadorAction[]
 
   @@index([uploadedByUserId])
 }
@@ -396,4 +399,71 @@ model BingoEditionSponsorship {
   edition BingoEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
 
   @@index([editionId])
+}
+
+enum AmbassadorStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AmbassadorActionType {
+  SHARE_POST
+  REPOST_STORY
+  OWN_STORY
+  OWN_POST
+  REEL
+  PARTICIPANT
+}
+
+enum AmbassadorActionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Ambassador {
+  id               String           @id @default(cuid())
+  name             String
+  email            String           @unique
+  passwordHash     String
+  code             String?          @unique
+  status           AmbassadorStatus @default(PENDING)
+  reviewNote       String?
+  reviewedAt       DateTime?
+  reviewedByUserId String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  reviewedBy User?              @relation("AmbassadorReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  actions    AmbassadorAction[]
+
+  @@index([status])
+  @@index([reviewedByUserId])
+}
+
+model AmbassadorAction {
+  id               String                 @id @default(cuid())
+  ambassadorId     String
+  editionId        String
+  type             AmbassadorActionType
+  status           AmbassadorActionStatus @default(PENDING)
+  points           Int                    @default(0)
+  proofUrl         String?
+  proofImage       Bytes?
+  proofMimeType    String?
+  participantName  String?
+  note             String?
+  reviewNote       String?
+  createdAt        DateTime               @default(now())
+  reviewedAt       DateTime?
+  reviewedByUserId String?
+
+  ambassador Ambassador   @relation(fields: [ambassadorId], references: [id], onDelete: Cascade)
+  edition    BingoEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  reviewedBy User?        @relation("AmbassadorActionReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([ambassadorId])
+  @@index([editionId, status])
+  @@index([reviewedByUserId])
 }

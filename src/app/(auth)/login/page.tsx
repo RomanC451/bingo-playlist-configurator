@@ -86,6 +86,15 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             Create one
           </Link>
         </p>
+        <p className="mt-3 text-center text-sm text-muted-foreground">
+          Ambassador?{" "}
+          <Link
+            href="/ambassador/login"
+            className="font-medium text-emerald-600 transition-colors hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300"
+          >
+            Sign in here
+          </Link>
+        </p>
       </div>
     </div>
   );

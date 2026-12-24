@@ -49,6 +49,12 @@ Opaque ID stored in the visitor's browser (`localStorage`), not a **User**. Used
 ### Guess share link
 A token-gated public URL (`/guess/[shareToken]`) scoped to one **BingoSession**. Team admins enable, disable, or rotate the token. Playback requires **UploadedAudio** on the heard clip.
 
+### Ambassador
+A person confirmed by the organizing team to promote an event. Ambassadors sign in at `/ambassador`, choose a unique code, and submit the actions in the ambassador rules. Points come only from approved actions.
+
+### Ambassador action
+One logged promotion: a share, story repost, own story, own post, reel, or a participant who registered with the ambassador code. Social actions need a screenshot and stay pending until an organizer approves them.
+
 ### UploadedAudio
 An audio file stored in AWS S3 for a **Track** (`TrackClip`). Required for edit, review, and guess preview. Upload only files you have rights to use.
 
@@ -66,6 +72,8 @@ Mapping of a local MP3 file to a **Track** during **SessionAudioUpload**, either
 - Edit, review, guess preview, and live playback require **UploadedAudio** on each **Track**.
 - **ClipGuess** public audio streams require a valid share token and guest id; uploaded audio is proxied through the app (S3 bucket stays private).
 - Team join is admin-only: add member by email (no accept flow).
+- **Ambassador** accounts are separate from team users. An ambassador session cannot open the organizer app, and a team session cannot open the ambassador pages.
+- Ambassador actions for the latest **BingoEdition** are reviewed in the organizer app before points count.
 
 ## Bootstrap
 

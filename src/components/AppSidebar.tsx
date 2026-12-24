@@ -40,6 +40,12 @@ const navItems = [
     isActive: (pathname: string) =>
       pathname === "/editions" || pathname.startsWith("/editions/"),
   },
+  {
+    href: "/ambassadors",
+    label: "Ambassadors",
+    isActive: (pathname: string) =>
+      pathname === "/ambassadors" || pathname.startsWith("/ambassadors/"),
+  },
 ] as const;
 
 const toolItems = [
@@ -88,11 +94,22 @@ function EditionsIcon() {
   );
 }
 
+function AmbassadorsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1" />
+      <circle cx="9.5" cy="8" r="3" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M20 19v-1a3.5 3.5 0 00-2.5-3.35M16.5 5.2a3 3 0 010 5.6" />
+    </svg>
+  );
+}
+
 function navIcon(label: string) {
   if (label === "Home") return <HomeIcon />;
   if (label === "Teams") return <TeamsIcon />;
   if (label === "Bingo sessions") return <SessionsIcon />;
   if (label === "Editions") return <EditionsIcon />;
+  if (label === "Ambassadors") return <AmbassadorsIcon />;
   return null;
 }
 
