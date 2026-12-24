@@ -285,9 +285,8 @@ export function AmbassadorDashboard() {
                     <span className="min-w-0 flex-1 truncate font-mono text-base font-semibold tracking-[0.14em] text-white">
                       {ambassador.code}
                     </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-white/80">
+                    <span className="inline-flex shrink-0 items-center text-white/80">
                       {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-                      {copied ? copy.copied : copy.copy}
                     </span>
                   </button>
                   <button
