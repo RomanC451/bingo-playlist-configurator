@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { Check, Copy } from "lucide-react";
 import bingoBanner from "../../../public/bannner.png";
 import { useAmbassadorLanguage } from "@/components/ambassadors/AmbassadorLanguage";
 import { Button } from "@/components/ui/button";
@@ -108,6 +109,16 @@ export function AmbassadorDashboard() {
   function openActivity(type: SocialActionType) {
     setActivityType(type);
     setActivityDialogOpen(true);
+  }
+
+  async function copyAmbassadorCode() {
+    if (!dashboard?.ambassador.code) return;
+    try {
+      await navigator.clipboard.writeText(dashboard.ambassador.code);
+      setCopied(true);
+    } catch {
+      setError("Could not copy the code.");
+    }
   }
 
   useEffect(() => {
@@ -263,32 +274,30 @@ export function AmbassadorDashboard() {
                   : ` ${copy.topLevel}`}
               </p>
             </div>
-            <div className="rounded-2xl bg-white/10 px-4 py-3">
-              <p className="text-xs uppercase tracking-[0.18em] text-[#7ee0ff]">{copy.yourCode}</p>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7ee0ff]">{copy.yourCode}</p>
               {ambassador.code ? (
                 <div className="mt-2">
-                  <p className="break-all font-mono text-xl font-semibold tracking-[0.08em] sm:text-2xl sm:tracking-[0.12em]">{ambassador.code}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button
+                  <div className="flex items-center gap-2">
+                    <p className="min-w-0 flex-1 break-all font-mono text-lg font-semibold tracking-[0.16em] text-white sm:text-xl">
+                      {ambassador.code}
+                    </p>
+                    <button
                       type="button"
-                      className="min-h-11 min-w-24 !bg-[#d4146a] !text-white hover:!bg-[#b01058]"
-                      onClick={() => {
-                        void (async () => {
-                          try {
-                            await navigator.clipboard.writeText(ambassador.code ?? "");
-                            setCopied(true);
-                          } catch {
-                            setError("Could not copy the code.");
-                          }
-                        })();
-                      }}
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-sm font-medium text-white hover:bg-white/15"
+                      onClick={() => void copyAmbassadorCode()}
                     >
+                      {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
                       {copied ? copy.copied : copy.copy}
-                    </Button>
-                    <Button type="button" variant="secondary" className="min-h-11 bg-[#f3ead8] text-[#1c1914]" onClick={() => setCodeDialogOpen(true)}>
-                      {copy.changeCode}
-                    </Button>
+                    </button>
                   </div>
+                  <button
+                    type="button"
+                    className="mt-1 min-h-11 text-sm font-medium text-white/70 hover:text-white"
+                    onClick={() => setCodeDialogOpen(true)}
+                  >
+                    {copy.changeCode}
+                  </button>
                 </div>
               ) : (
                 <p className="mt-2 text-sm text-white/85">{copy.codeLater}</p>
