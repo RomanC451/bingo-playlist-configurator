@@ -4,6 +4,7 @@ import Google from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import type { NextAuthConfig } from "next-auth";
+import { headers } from "next/headers";
 import { prisma } from "@/lib/db";
 
 /** NextAuth crashes on `new URL("-")` if AUTH_URL is a placeholder in Vercel. */
@@ -20,6 +21,27 @@ function sanitizeAuthUrlEnv() {
 }
 
 sanitizeAuthUrlEnv();
+
+async function requestOrigin(fallback: string) {
+  try {
+    const headerStore = await headers();
+    const host = headerStore.get("x-forwarded-host") ?? headerStore.get("host");
+    if (!host) return fallback;
+
+    const protocol = (
+      headerStore.get("x-forwarded-proto") ??
+      new URL(fallback).protocol.replace(":", "")
+    )
+      .split(",")[0]
+      ?.trim();
+    const hostname = host.split(",")[0]?.trim();
+    if (!protocol || !hostname) return fallback;
+
+    return `${protocol}://${hostname}`;
+  } catch {
+    return fallback;
+  }
+}
 
 const credentialsSchema = z.object({
   email: z.string().email(),
@@ -76,13 +98,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   providers,
   callbacks: {
     async redirect({ url, baseUrl }) {
-      if (url.startsWith("/")) return `${baseUrl}${url}`;
+      // Keep the post-login hop on the host that just received the session
+      // cookie. AUTH_URL can otherwise rewrite 127.0.0.1 logins onto localhost
+      // (or the reverse), which drops the cookie and shows the public landing page.
+      const origin = await requestOrigin(baseUrl);
+
+      if (url.startsWith("/")) return `${origin}${url}`;
       try {
-        if (new URL(url).origin === new URL(baseUrl).origin) return url;
+        const target = new URL(url);
+        if (
+          target.origin === new URL(baseUrl).origin ||
+          target.origin === origin
+        ) {
+          return `${origin}${target.pathname}${target.search}${target.hash}`;
+        }
       } catch {
-        return baseUrl;
+        return origin;
       }
-      return baseUrl;
+      return origin;
     },
     async jwt({ token, user, trigger, session }) {
       if (user?.id) {
