@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { editionCopy, type EditionCopy } from "@/lib/i18n/editions";
-import { LOCALE_COOKIE, parseLocale, type Locale } from "@/lib/i18n/locale";
+import { localeCookie, parseLocale, type Locale } from "@/lib/i18n/locale";
 
 type LocaleContextValue = {
   locale: Locale;
@@ -19,15 +19,19 @@ export function LocaleProvider({
   initialLocale: Locale;
   children: React.ReactNode;
 }) {
-  const [locale, setLocale] = useState<Locale>(initialLocale);
+  const [locale, setLocaleState] = useState<Locale>(parseLocale(initialLocale));
 
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.cookie = `${LOCALE_COOKIE}=${locale};path=/;max-age=31536000;SameSite=Lax`;
+    document.cookie = localeCookie(locale);
   }, [locale]);
 
   const value = useMemo<LocaleContextValue>(
-    () => ({ locale, setLocale, copy: editionCopy[locale] }),
+    () => ({
+      locale,
+      setLocale: (next) => setLocaleState(parseLocale(next)),
+      copy: editionCopy[locale],
+    }),
     [locale],
   );
 

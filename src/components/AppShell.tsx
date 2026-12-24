@@ -5,10 +5,8 @@ import { useState, useSyncExternalStore } from "react";
 import { SessionProvider } from "next-auth/react";
 import { AppHeader } from "@/components/AppHeader";
 import { AppSidebar } from "@/components/AppSidebar";
-import { LocaleProvider } from "@/components/i18n/LocaleProvider";
 import { TutorialProvider } from "@/components/tutorial/TutorialProvider";
 import { Toaster } from "@/components/ui/sonner";
-import type { Locale } from "@/lib/i18n/locale";
 import { isFullWidthPage, isSplitNavPage } from "@/lib/page-layout";
 import { cn } from "@/lib/utils";
 
@@ -32,13 +30,7 @@ function getSidebarCollapsedServerSnapshot() {
   return false;
 }
 
-export function AppShell({
-  initialLocale,
-  children,
-}: {
-  initialLocale: Locale;
-  children: React.ReactNode;
-}) {
+export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const storedCollapsed = useSyncExternalStore(
     subscribeSidebarCollapsed,
@@ -68,7 +60,6 @@ export function AppShell({
 
   return (
     <SessionProvider>
-      <LocaleProvider initialLocale={initialLocale}>
       <TutorialProvider>
       <Toaster />
       <div className="flex min-h-screen">
@@ -92,7 +83,6 @@ export function AppShell({
         </div>
       </div>
       </TutorialProvider>
-      </LocaleProvider>
     </SessionProvider>
   );
 }

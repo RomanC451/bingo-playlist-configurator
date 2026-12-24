@@ -1,20 +1,22 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { parseLocale } from "../i18n/locale.ts";
 import {
   ambassadorActionLabel,
   ambassadorCopy,
   ambassadorLevelName,
   ambassadorReward,
   formatAmbassadorPoints,
-  parseAmbassadorLang,
   translateAmbassadorError,
 } from "./copy.ts";
 
 describe("ambassador copy", () => {
-  it("keeps English as the default language", () => {
-    assert.equal(parseAmbassadorLang(undefined), "en");
-    assert.equal(parseAmbassadorLang("de"), "en");
-    assert.equal(parseAmbassadorLang("ro"), "ro");
+  it("uses the shared language parser", () => {
+    assert.equal(parseLocale(undefined), "en");
+    assert.equal(parseLocale("de"), "en");
+    assert.equal(parseLocale("ro"), "ro");
+    assert.equal(ambassadorCopy.en.signInTitle, "Ambassador sign in");
+    assert.equal(ambassadorCopy.ro.signInTitle, "Autentificare ambasador");
   });
 
   it("formats Romanian points with the right ending", () => {

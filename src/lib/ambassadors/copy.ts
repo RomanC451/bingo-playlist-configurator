@@ -1,18 +1,13 @@
+import type { Locale } from "@/lib/i18n/locale";
 import {
   AMBASSADOR_ACTION_LABELS,
   type AmbassadorActionType,
   type StarterTaskState,
 } from "./scoring";
 
-export const AMBASSADOR_LANG_COOKIE = "ambassador-lang";
+export type AmbassadorLang = Locale;
 
-export type AmbassadorLang = "en" | "ro";
-
-export function parseAmbassadorLang(value: string | undefined | null): AmbassadorLang {
-  return value === "ro" ? "ro" : "en";
-}
-
-const LEVEL_NAMES: Record<AmbassadorLang, Record<string, string>> = {
+const LEVEL_NAMES: Record<Locale, Record<string, string>> = {
   en: {
     Susținător: "Supporter",
     Promotor: "Promoter",
@@ -314,9 +309,9 @@ export const ambassadorCopy = {
   },
 } as const;
 
-export type AmbassadorCopy = (typeof ambassadorCopy)[AmbassadorLang];
+export type AmbassadorCopy = (typeof ambassadorCopy)[Locale];
 
-export function formatAmbassadorPoints(points: number, lang: AmbassadorLang): string {
+export function formatAmbassadorPoints(points: number, lang: Locale): string {
   if (lang === "en") return `${points} ${points === 1 ? "point" : "points"}`;
   if (points === 1) return "1 punct";
   const mod = Math.abs(points) % 100;
@@ -324,11 +319,11 @@ export function formatAmbassadorPoints(points: number, lang: AmbassadorLang): st
   return `${points} puncte`;
 }
 
-export function ambassadorLevelName(name: string, lang: AmbassadorLang): string {
+export function ambassadorLevelName(name: string, lang: Locale): string {
   return LEVEL_NAMES[lang][name] ?? name;
 }
 
-export function ambassadorActionLabel(type: string, lang: AmbassadorLang, fallback: string): string {
+export function ambassadorActionLabel(type: string, lang: Locale, fallback: string): string {
   if (lang === "ro" && type in ACTION_LABELS_RO) {
     return ACTION_LABELS_RO[type as AmbassadorActionType];
   }
@@ -338,17 +333,17 @@ export function ambassadorActionLabel(type: string, lang: AmbassadorLang, fallba
   return fallback;
 }
 
-export function ambassadorReward(reward: string, lang: AmbassadorLang): string {
+export function ambassadorReward(reward: string, lang: Locale): string {
   if (lang === "ro") return REWARDS_RO[reward] ?? reward;
   return reward;
 }
 
-export function translateAmbassadorError(message: string, lang: AmbassadorLang): string {
+export function translateAmbassadorError(message: string, lang: Locale): string {
   if (lang === "en") return message;
   return ERRORS_RO[message] ?? message;
 }
 
-export function starterTaskLabel(state: StarterTaskState | "locked", lang: AmbassadorLang): string {
+export function starterTaskLabel(state: StarterTaskState | "locked", lang: Locale): string {
   const copy = ambassadorCopy[lang];
   if (state === "locked") return copy.locked;
   if (state === "todo") return copy.todo;
