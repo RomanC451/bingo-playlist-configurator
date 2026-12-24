@@ -16,6 +16,10 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Continuous integration
+
+GitHub Actions runs lint, unit tests, a production build, and Playwright end-to-end tests on every push and pull request. End-to-end tests use Postgres and the production server (`npm run build` then `npm run start`).
+
 ## Uploaded audio (optional)
 
 To enable manual track uploads stored in AWS S3, set:
