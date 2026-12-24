@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { useTutorial } from "@/hooks/useTutorial";
 import {
@@ -15,6 +15,10 @@ import { cn } from "@/lib/utils";
 const SPOTLIGHT_PADDING = 8;
 const CARD_GAP = 16;
 const VIEWPORT_MARGIN = 16;
+const INITIAL_LAYOUT = {
+  targetRect: null as DOMRect | null,
+  cardPosition: { top: VIEWPORT_MARGIN, left: VIEWPORT_MARGIN, maxWidth: 360 },
+};
 
 interface CardPosition {
   top: number;
@@ -179,16 +183,27 @@ export function AppTutorial({ tutorialId }: { tutorialId: TutorialId }) {
   const { stepIndex, nextStep, prevStep, skipTutorial } = useTutorial();
   const tutorial = getTutorial(tutorialId);
   const step = tutorial.steps[stepIndex];
-  const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
-  const [cardPosition, setCardPosition] = useState<CardPosition>({
-    top: VIEWPORT_MARGIN,
-    left: VIEWPORT_MARGIN,
-    maxWidth: 360,
+  const layoutStoreRef = useRef({
+    snapshot: INITIAL_LAYOUT,
+    listeners: new Set<() => void>(),
   });
+
+  const subscribeLayout = useCallback((onStoreChange: () => void) => {
+    layoutStoreRef.current.listeners.add(onStoreChange);
+    return () => {
+      layoutStoreRef.current.listeners.delete(onStoreChange);
+    };
+  }, []);
+  const getLayoutSnapshot = useCallback(() => layoutStoreRef.current.snapshot, []);
+  const getServerLayoutSnapshot = useCallback(() => INITIAL_LAYOUT, []);
+  const { targetRect, cardPosition } = useSyncExternalStore(
+    subscribeLayout,
+    getLayoutSnapshot,
+    getServerLayoutSnapshot,
+  );
 
   const updateLayout = useCallback(() => {
     const rect = step.target ? getTutorialTargetRect(step.target) : null;
-    setTargetRect(rect);
 
     if (rect) {
       const element = document.querySelector(`[data-tutorial="${step.target}"]`);
@@ -196,7 +211,11 @@ export function AppTutorial({ tutorialId }: { tutorialId: TutorialId }) {
     }
 
     const placement = step.placement ?? (step.target ? "bottom" : "center");
-    setCardPosition(getCardPosition(rect, placement));
+    layoutStoreRef.current.snapshot = {
+      targetRect: rect,
+      cardPosition: getCardPosition(rect, placement),
+    };
+    layoutStoreRef.current.listeners.forEach((listener) => listener());
   }, [step]);
 
   useLayoutEffect(() => {

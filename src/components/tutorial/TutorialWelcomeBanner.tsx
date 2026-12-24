@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { useTutorial } from "@/hooks/useTutorial";
 import { useCanStartTutorial } from "@/hooks/useTutorialAccess";
@@ -24,11 +24,13 @@ export function TutorialWelcomeBanner({
     isTeamAdmin !== undefined
       ? getTutorial(tutorialId).audience === "all" || isTeamAdmin
       : hookAllowed;
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    setVisible(!isTutorialCompleted(tutorialId));
-  }, [tutorialId]);
+  const completed = useSyncExternalStore(
+    () => () => {},
+    () => isTutorialCompleted(tutorialId),
+    () => true,
+  );
+  const [dismissedFor, setDismissedFor] = useState<TutorialId | null>(null);
+  const visible = !completed && dismissedFor !== tutorialId;
 
   if (!visible || !canStart || activeTutorialId !== null) return null;
 
@@ -41,14 +43,14 @@ export function TutorialWelcomeBanner({
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={() => setVisible(false)}>
+        <Button variant="ghost" size="sm" onClick={() => setDismissedFor(tutorialId)}>
           Dismiss
         </Button>
         <Button
           size="sm"
           disabled={isTutorialNavigating}
           onClick={() => {
-            setVisible(false);
+            setDismissedFor(tutorialId);
             void navigateAndStartTutorial(tutorialId);
           }}
         >

@@ -23,16 +23,15 @@ export function useSimulatedPlaybackProgress<T extends SimulatedPlaybackInput>(
   );
   const anchorRef = useRef({ progressMs: 0, wallClockMs: 0 });
   const syncKey = playbackSyncKey(playback);
+  const [syncKeySeen, setSyncKeySeen] = useState(syncKey);
+
+  if (syncKey !== syncKeySeen) {
+    setSyncKeySeen(syncKey);
+    setSimulatedProgressMs(playback?.progress_ms ?? null);
+  }
 
   useEffect(() => {
-    if (!playback) {
-      setSimulatedProgressMs(null);
-      return;
-    }
-
-    setSimulatedProgressMs(playback.progress_ms);
-
-    if (playback.is_playing && playback.progress_ms != null) {
+    if (playback?.is_playing && playback.progress_ms != null) {
       anchorRef.current = {
         progressMs: playback.progress_ms,
         wallClockMs: Date.now(),

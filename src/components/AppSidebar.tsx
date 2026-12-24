@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Wrench, X } from "lucide-react";
 import { TeamSwitcher } from "@/components/TeamSwitcher";
@@ -117,10 +117,12 @@ function ToolsNav({
 }) {
   const onToolsPage = pathname.startsWith("/tools");
   const [open, setOpen] = useState(onToolsPage);
+  const [onToolsPageSeen, setOnToolsPageSeen] = useState(onToolsPage);
 
-  useEffect(() => {
+  if (onToolsPage !== onToolsPageSeen) {
+    setOnToolsPageSeen(onToolsPage);
     if (onToolsPage) setOpen(true);
-  }, [onToolsPage]);
+  }
 
   if (!expanded) {
     return (

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { SessionProvider } from "next-auth/react";
 import { AppHeader } from "@/components/AppHeader";
 import { AppSidebar } from "@/components/AppSidebar";
@@ -11,31 +11,51 @@ import { isFullWidthPage, isSplitNavPage } from "@/lib/page-layout";
 import { cn } from "@/lib/utils";
 
 const SIDEBAR_COLLAPSED_KEY = "sidebar-collapsed";
+const SIDEBAR_COLLAPSED_EVENT = "sidebar-collapsed-changed";
+
+function subscribeSidebarCollapsed(onStoreChange: () => void) {
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(SIDEBAR_COLLAPSED_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(SIDEBAR_COLLAPSED_EVENT, onStoreChange);
+  };
+}
+
+function getSidebarCollapsedSnapshot() {
+  return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
+}
+
+function getSidebarCollapsedServerSnapshot() {
+  return false;
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
+  const storedCollapsed = useSyncExternalStore(
+    subscribeSidebarCollapsed,
+    getSidebarCollapsedSnapshot,
+    getSidebarCollapsedServerSnapshot,
+  );
+  const [collapsedOverride, setCollapsedOverride] = useState<boolean | null>(null);
+  const collapsed = collapsedOverride ?? storedCollapsed;
+  const [pathnameSeen, setPathnameSeen] = useState<string | null>(null);
   const pathname = usePathname();
   const fullWidth = isFullWidthPage(pathname);
   const splitNav = isSplitNavPage(pathname);
 
-  useEffect(() => {
-    setCollapsed(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true");
-    setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(collapsed));
-  }, [collapsed, hydrated]);
-
-  useEffect(() => {
+  if (pathnameSeen !== pathname) {
+    setPathnameSeen(pathname);
     setMobileOpen(false);
-  }, [pathname]);
+  }
 
   function toggleCollapsed() {
-    setCollapsed((value) => !value);
+    setCollapsedOverride((value) => {
+      const next = !(value ?? storedCollapsed);
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+      window.dispatchEvent(new Event(SIDEBAR_COLLAPSED_EVENT));
+      return next;
+    });
   }
 
   return (

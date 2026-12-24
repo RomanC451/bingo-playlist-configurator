@@ -220,7 +220,9 @@ export function GuestReviewContent({ shareToken }: GuestReviewContentProps) {
   }, [applyState, guestId, shareToken]);
 
   useEffect(() => {
-    void loadState();
+    void (async () => {
+      await loadState();
+    })();
   }, [loadState]);
 
   useEffect(() => {

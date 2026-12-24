@@ -206,11 +206,30 @@ export function WinnerOverlay({
   const ready = !spinning && !winner;
   const [progress, setProgress] = useState(0);
   const [shuffleEntry, setShuffleEntry] = useState<GiveawayComment | null>(null);
+  const spinSession = spinning && target ? target.id : null;
+  const [spinSessionSeen, setSpinSessionSeen] = useState<string | null>(null);
+
+  if (spinSession && spinSession !== spinSessionSeen) {
+    setSpinSessionSeen(spinSession);
+    setProgress(0);
+  }
+
+  if (!spinSession) {
+    const idleProgress = winner ? 1 : 0;
+    if (progress !== idleProgress) {
+      setProgress(idleProgress);
+    }
+    if (spinSessionSeen !== null) {
+      setSpinSessionSeen(null);
+    }
+  }
   const confettiCanvasRef = useRef<HTMLCanvasElement>(null);
   const onSpinCompleteRef = useRef(onSpinComplete);
   const onStartRef = useRef(onStart);
-  onSpinCompleteRef.current = onSpinComplete;
-  onStartRef.current = onStart;
+  useEffect(() => {
+    onSpinCompleteRef.current = onSpinComplete;
+    onStartRef.current = onStart;
+  }, [onSpinComplete, onStart]);
 
   const reelStrip = useMemo(() => {
     if (!target) return [];
@@ -246,7 +265,6 @@ export function WinnerOverlay({
 
   useEffect(() => {
     if (!spinning || !target) {
-      setProgress(winner ? 1 : 0);
       return;
     }
 
@@ -257,9 +275,6 @@ export function WinnerOverlay({
     let raf = 0;
     let finished = false;
     let cancelled = false;
-
-    setProgress(0);
-    setShuffleEntry(entries[Math.floor(Math.random() * entries.length)] ?? target);
 
     const tick = (now: number) => {
       const p = Math.min(1, (now - started) / duration);
@@ -282,7 +297,13 @@ export function WinnerOverlay({
       }
     };
 
-    raf = requestAnimationFrame(tick);
+    raf = requestAnimationFrame((now) => {
+      if (animation === "shuffle") {
+        setShuffleEntry(entries[Math.floor(Math.random() * entries.length)] ?? target);
+        lastShuffle = now;
+      }
+      tick(now);
+    });
     return () => {
       cancelled = true;
       cancelAnimationFrame(raf);

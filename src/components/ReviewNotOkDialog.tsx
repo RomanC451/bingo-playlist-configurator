@@ -23,13 +23,15 @@ export function ReviewNotOkDialog({
   const commentId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [comment, setComment] = useState("");
+  const [openSeen, setOpenSeen] = useState(open);
+
+  if (open !== openSeen) {
+    setOpenSeen(open);
+    if (!open) setComment("");
+  }
 
   useEffect(() => {
-    if (!open) {
-      setComment("");
-      return;
-    }
-    textareaRef.current?.focus();
+    if (open) textareaRef.current?.focus();
   }, [open]);
 
   useEffect(() => {

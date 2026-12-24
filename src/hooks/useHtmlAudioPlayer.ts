@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   getSharedPlaybackVolume,
   registerHtmlAudioElement,
@@ -77,6 +77,23 @@ function fadeVolumeDown(audio: HTMLAudioElement, baseVolume: number, fadeMs: num
 
 function revokeBlobUrl(url: string | null | undefined) {
   if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
+}
+
+function assignAudioSrc(audio: HTMLAudioElement, nextSrc: string) {
+  revokeBlobUrl(audio.src);
+  audio.src = nextSrc;
+}
+
+function subscribeClientReady() {
+  return () => {};
+}
+
+function getClientReadySnapshot() {
+  return true;
+}
+
+function getServerReadySnapshot() {
+  return false;
 }
 
 /** Warm the next file without a second audio element. Android pauses the
@@ -156,7 +173,11 @@ export function useHtmlAudioPlayer({
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [volume, setVolumeState] = useState(getSharedPlaybackVolume());
-  const [ready, setReady] = useState(false);
+  const clientReady = useSyncExternalStore(
+    subscribeClientReady,
+    getClientReadySnapshot,
+    getServerReadySnapshot,
+  );
 
   const clipBoundsRef = useRef<ClipBounds | null>(null);
   const lastPlayContextRef = useRef<{ clipId: string; startMs: number; endMs: number } | null>(
@@ -174,15 +195,20 @@ export function useHtmlAudioPlayer({
   const playbackAnchorRef = useRef({ progressMs: 0, wallClockMs: 0 });
   const pollPlaybackRef = useRef<() => void>(() => {});
   const onClipEndedRef = useRef(onClipEnded);
-  onClipEndedRef.current = onClipEnded;
+  const activeLoadRef = useRef<{
+    clipId: string;
+    promise: Promise<HTMLAudioElement>;
+  } | null>(null);
 
-  getStreamUrlRef.current = getStreamUrl;
-  getStreamHeadersRef.current = getStreamHeaders;
+  useEffect(() => {
+    onClipEndedRef.current = onClipEnded;
+    getStreamUrlRef.current = getStreamUrl;
+    getStreamHeadersRef.current = getStreamHeaders;
+  }, [getStreamHeaders, getStreamUrl, onClipEnded]);
 
   const bindSharedAudio = useCallback((audio: HTMLAudioElement) => {
     detachListenersRef.current?.();
     registerHtmlAudioElement(audio);
-    setReady(true);
 
     const syncPlayback = () => {
       if (crossfadeActiveRef.current) return;
@@ -335,7 +361,6 @@ export function useHtmlAudioPlayer({
 
   useEffect(() => {
     if (!enabled) {
-      setReady(false);
       return;
     }
 
@@ -363,11 +388,6 @@ export function useHtmlAudioPlayer({
     const timer = window.setInterval(() => pollPlaybackRef.current(), 200);
     return () => window.clearInterval(timer);
   }, []);
-
-  const activeLoadRef = useRef<{
-    clipId: string;
-    promise: Promise<HTMLAudioElement>;
-  } | null>(null);
 
   const preloadClip = useCallback((clipId: string, streamUrl: string) => {
     if (!clipId || !streamUrl || typeof window === "undefined") return;
@@ -401,13 +421,11 @@ export function useHtmlAudioPlayer({
           throw new Error("Failed to load uploaded audio");
         }
         const blob = await response.blob();
-        revokeBlobUrl(audio.src);
-        audio.src = URL.createObjectURL(blob);
+        assignAudioSrc(audio, URL.createObjectURL(blob));
       } else {
         const preloaded = takePreloadSrc(clipId);
         const nextSrc = preloaded ?? streamUrl;
-        if (audio.src !== nextSrc) revokeBlobUrl(audio.src);
-        audio.src = nextSrc;
+        if (audio.src !== nextSrc) assignAudioSrc(audio, nextSrc);
       }
 
       await withTimeout(
@@ -681,7 +699,7 @@ export function useHtmlAudioPlayer({
     seekClip,
     volume,
     setVolume,
-    ready: enabled && ready,
+    ready: enabled && clientReady,
     source: "upload" as const,
   };
 }

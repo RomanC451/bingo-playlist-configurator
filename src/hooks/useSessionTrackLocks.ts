@@ -13,7 +13,6 @@ export function useSessionTrackLocks(sessionId: string | undefined) {
 
   useEffect(() => {
     if (!sessionId) {
-      setLocksByClipId(new Map());
       return;
     }
 
@@ -40,8 +39,11 @@ export function useSessionTrackLocks(sessionId: string | undefined) {
     };
   }, [sessionId]);
 
+  if (!sessionId) return EMPTY_LOCKS;
   return locksByClipId;
 }
+
+const EMPTY_LOCKS = new Map<string, TrackEditingBy>();
 
 export function mergeTrackEditingBy<T extends { id: string; editingBy?: TrackEditingBy | null }>(
   tracks: T[],

@@ -61,7 +61,9 @@ export default function GuestReviewsPage() {
   }, [begin, end, sessionId]);
 
   useEffect(() => {
-    void load();
+    void (async () => {
+      await load();
+    })();
   }, [load]);
 
   if (!initialized && loading) {

@@ -276,7 +276,9 @@ export default function GuessAnalyticsPage() {
   }, [begin, end, sessionId]);
 
   useEffect(() => {
-    void loadAnalytics();
+    void (async () => {
+      await loadAnalytics();
+    })();
   }, [loadAnalytics]);
 
   return (

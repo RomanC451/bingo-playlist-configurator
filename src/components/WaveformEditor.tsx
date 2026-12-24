@@ -263,11 +263,14 @@ export function WaveformEditor({
 
   const effectiveDuration = waveformDurationMs || durationMs || 180000;
 
-  useEffect(() => {
-    // Sync when parent saves or clip changes
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional prop sync
+  const [rangeProps, setRangeProps] = useState({ startMs, endMs });
+  if (rangeProps.startMs !== startMs || rangeProps.endMs !== endMs) {
+    setRangeProps({ startMs, endMs });
     setLocalStart(startMs);
     setLocalEnd(endMs);
+  }
+
+  useEffect(() => {
     localStartRef.current = startMs;
     localEndRef.current = endMs;
   }, [startMs, endMs]);
@@ -308,7 +311,9 @@ export function WaveformEditor({
   );
 
   useEffect(() => {
-    void loadWaveform();
+    void (async () => {
+      await loadWaveform();
+    })();
   }, [loadWaveform]);
 
   const scheduleSave = useCallback(
@@ -449,7 +454,7 @@ export function WaveformEditor({
       setSeekPreviewMs(initialMs);
       setDragging("playhead");
     },
-    [clipId, loading, onSeek, rawPlayback?.item?.id, rawPlayback?.progress_ms],
+    [clipId, loading, onSeek, rawPlayback],
   );
 
   useEffect(() => {

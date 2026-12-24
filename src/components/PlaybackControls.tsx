@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSimulatedPlaybackProgress } from "@/hooks/useSimulatedPlaybackProgress";
 import { useRecordSessionWork } from "@/hooks/useRecordSessionWork";
@@ -43,6 +43,24 @@ interface PlaybackControlsProps {
 }
 
 const AUTO_NEXT_KEY = "playback-auto-next";
+const AUTO_NEXT_EVENT = "playback-auto-next-changed";
+
+function subscribeAutoNext(onStoreChange: () => void) {
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(AUTO_NEXT_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(AUTO_NEXT_EVENT, onStoreChange);
+  };
+}
+
+function getAutoNextSnapshot() {
+  return window.localStorage.getItem(AUTO_NEXT_KEY) === "1";
+}
+
+function getAutoNextServerSnapshot() {
+  return false;
+}
 const TRACK_FADE_MS = 600;
 
 export function PlaybackControls({ sessionId, publicShareToken }: PlaybackControlsProps) {
@@ -54,7 +72,6 @@ export function PlaybackControls({ sessionId, publicShareToken }: PlaybackContro
   const [started, setStarted] = useState(!isPublic);
   const { loading, begin, end } = useDelayedLoading();
   const [error, setError] = useState<string | null>(null);
-  const [autoNext, setAutoNext] = useState(isPublic);
   const autoAdvanceRef = useRef(false);
   const autoNextRef = useRef(isPublic);
   const clipsRef = useRef<TrackClip[]>([]);
@@ -116,13 +133,18 @@ export function PlaybackControls({ sessionId, publicShareToken }: PlaybackContro
   }, [begin, end, noteSaved, publicShareToken, sessionId]);
 
   useEffect(() => {
-    void loadSession();
+    void (async () => {
+      await loadSession();
+    })();
   }, [loadSession]);
 
-  useEffect(() => {
-    if (isPublic) return;
-    setAutoNext(window.localStorage.getItem(AUTO_NEXT_KEY) === "1");
-  }, [isPublic]);
+  const storedAutoNext = useSyncExternalStore(
+    subscribeAutoNext,
+    getAutoNextSnapshot,
+    getAutoNextServerSnapshot,
+  );
+  const [autoNextOverride, setAutoNextOverride] = useState<boolean | null>(null);
+  const autoNext = isPublic || (autoNextOverride ?? storedAutoNext);
 
   const clips = session?.trackClips ?? [];
   const currentClip = clips[currentIndex];
@@ -190,13 +212,15 @@ export function PlaybackControls({ sessionId, publicShareToken }: PlaybackContro
       ? Math.min(Math.max(0, displayedProgressMs - currentClip.startMs), clipDuration)
       : 0;
 
-  snapshotRef.current = currentClip
-    ? {
-        clipId: currentClip.id,
-        progressMs: displayedProgressMs ?? currentClip.startMs,
-        playing: isCurrentTrack && !!playback?.is_playing,
-      }
-    : null;
+  useEffect(() => {
+    snapshotRef.current = currentClip
+      ? {
+          clipId: currentClip.id,
+          progressMs: displayedProgressMs ?? currentClip.startMs,
+          playing: isCurrentTrack && !!playback?.is_playing,
+        }
+      : null;
+  }, [currentClip, displayedProgressMs, isCurrentTrack, playback?.is_playing, snapshotRef]);
   const progressPct = Math.min(100, (progressInClip / clipDuration) * 100);
   const isClipPlaying = isCurrentTrack && !!playback?.is_playing;
   const missingAudio = currentClip != null && !currentClip.hasUploadedAudio;
@@ -482,8 +506,9 @@ export function PlaybackControls({ sessionId, publicShareToken }: PlaybackContro
                 checked={autoNext}
                 onChange={(event) => {
                   const checked = event.target.checked;
-                  setAutoNext(checked);
+                  setAutoNextOverride(checked);
                   window.localStorage.setItem(AUTO_NEXT_KEY, checked ? "1" : "0");
+                  window.dispatchEvent(new Event(AUTO_NEXT_EVENT));
                 }}
               />
               Auto next

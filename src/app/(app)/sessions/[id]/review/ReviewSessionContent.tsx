@@ -125,32 +125,29 @@ export function ReviewSessionContent({ sessionId }: ReviewSessionContentProps) {
   }, [begin, end, sessionId]);
 
   useEffect(() => {
-    void loadState();
+    void (async () => {
+      await loadState();
+    })();
   }, [loadState]);
 
-  useEffect(() => {
-    if (!currentClip || !currentUserId) return;
-
+  if (currentClip && currentUserId) {
     const current = displayTrackList.find((track) => track.id === currentClip.id);
-    if (!current || !isClipReviewBlockedByOther(current.id, polledLocks, currentUserId)) {
-      return;
-    }
+    if (current && isClipReviewBlockedByOther(current.id, polledLocks, currentUserId)) {
+      const next =
+        displayTrackList.find(
+          (track) =>
+            !isClipReviewBlockedByOther(track.id, polledLocks, currentUserId) &&
+            track.reviewStatus === "pending",
+        ) ??
+        displayTrackList.find(
+          (track) => !isClipReviewBlockedByOther(track.id, polledLocks, currentUserId),
+        );
 
-    const next =
-      displayTrackList.find(
-        (track) =>
-          !isClipReviewBlockedByOther(track.id, polledLocks, currentUserId) &&
-          track.reviewStatus === "pending",
-      ) ??
-      displayTrackList.find(
-        (track) => !isClipReviewBlockedByOther(track.id, polledLocks, currentUserId),
-      );
-
-    if (next && next.id !== currentClip.id) {
-      setCurrentClip(next);
-      autoPlayRequested.current = null;
+      if (next && next.id !== currentClip.id) {
+        setCurrentClip(next);
+      }
     }
-  }, [currentClip, currentUserId, displayTrackList, polledLocks]);
+  }
 
   const isCurrentTrack =
     clipPlayback.playback != null &&

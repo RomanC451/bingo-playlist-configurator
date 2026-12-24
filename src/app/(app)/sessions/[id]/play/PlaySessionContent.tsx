@@ -21,7 +21,9 @@ export function PlaySessionContent({ sessionId }: PlaySessionContentProps) {
   }, [sessionId]);
 
   useEffect(() => {
-    void loadSession();
+    void (async () => {
+      await loadSession();
+    })();
   }, [loadSession]);
 
   return (

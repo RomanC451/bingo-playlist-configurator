@@ -69,11 +69,11 @@ export function SessionTeamProgressDialog({
     }
 
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-    setMembers([]);
 
     void (async () => {
+      setLoading(true);
+      setError(null);
+      setMembers([]);
       try {
         const res = await fetch(`/api/sessions/${sessionId}/review`);
         const json = await readJsonResponse<{

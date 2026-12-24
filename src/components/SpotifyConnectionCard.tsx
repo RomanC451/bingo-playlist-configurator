@@ -57,7 +57,9 @@ export function SpotifyConnectionCard({
   }, [teamId]);
 
   useEffect(() => {
-    void loadStatus();
+    void (async () => {
+      await loadStatus();
+    })();
   }, [loadStatus]);
 
   async function handleDisconnect() {

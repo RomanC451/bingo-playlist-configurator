@@ -24,17 +24,21 @@ export function ChangePasswordDialog({
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [openSeen, setOpenSeen] = useState(open);
 
-  useEffect(() => {
+  if (open !== openSeen) {
+    setOpenSeen(open);
     if (!open) {
       setCurrentPassword("");
       setNewPassword("");
       setShowCurrentPassword(false);
       setShowNewPassword(false);
       setError(null);
-      return;
     }
-    currentPasswordRef.current?.focus();
+  }
+
+  useEffect(() => {
+    if (open) currentPasswordRef.current?.focus();
   }, [open]);
 
   useEffect(() => {
