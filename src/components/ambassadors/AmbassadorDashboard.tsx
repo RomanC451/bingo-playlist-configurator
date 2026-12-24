@@ -260,47 +260,43 @@ export function AmbassadorDashboard() {
       {approved && (
         <section className="overflow-hidden rounded-[28px] border-2 border-[#ff4fa3] bg-[#141414] text-white shadow-[0_22px_50px_rgba(20,20,20,0.28)]">
           <div className="h-1.5 bg-[linear-gradient(90deg,#ff4fa3,#ffe14a,#2ec4f0)]" />
-          <div className="grid gap-4 p-4 sm:grid-cols-[1.2fr_0.8fr] sm:items-end sm:p-5">
-            <div>
-              <p className="text-sm font-medium text-[#ffe14a]">{copy.currentScore}</p>
-              <p className="mt-1 text-4xl font-semibold tracking-tight sm:text-6xl">{formatAmbassadorPoints(dashboard.points, lang)}</p>
-              {dashboard.pendingPoints > 0 && (
-                <p className="mt-2 text-sm text-white/85">{copy.waitingReview(formatAmbassadorPoints(dashboard.pendingPoints, lang))}</p>
-              )}
-              <p className="mt-2 text-sm text-white/90">
-                {currentLevelName ? copy.youAre(currentLevelName) : copy.noLevel}
-                {nextLevelName && dashboard.nextLevel
-                  ? ` ${copy.pointsTo(formatAmbassadorPoints(dashboard.nextLevel.minPoints - dashboard.points, lang), nextLevelName)}`
-                  : ` ${copy.topLevel}`}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7ee0ff]">{copy.yourCode}</p>
+          <div className="p-4 sm:p-5">
+            <p className="text-sm font-medium text-[#ffe14a]">{copy.currentScore}</p>
+            <p className="mt-1 text-4xl font-semibold tracking-tight sm:text-6xl">{formatAmbassadorPoints(dashboard.points, lang)}</p>
+            {dashboard.pendingPoints > 0 && (
+              <p className="mt-2 text-sm text-white/85">{copy.waitingReview(formatAmbassadorPoints(dashboard.pendingPoints, lang))}</p>
+            )}
+            <p className="mt-2 text-sm text-white/90">
+              {currentLevelName ? copy.youAre(currentLevelName) : copy.noLevel}
+              {nextLevelName && dashboard.nextLevel
+                ? ` ${copy.pointsTo(formatAmbassadorPoints(dashboard.nextLevel.minPoints - dashboard.points, lang), nextLevelName)}`
+                : ` ${copy.topLevel}`}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7ee0ff]">{copy.yourCode}</p>
               {ambassador.code ? (
-                <div className="mt-2">
-                  <div className="flex items-center gap-2">
-                    <p className="min-w-0 flex-1 break-all font-mono text-lg font-semibold tracking-[0.16em] text-white sm:text-xl">
-                      {ambassador.code}
-                    </p>
-                    <button
-                      type="button"
-                      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-sm font-medium text-white hover:bg-white/15"
-                      onClick={() => void copyAmbassadorCode()}
-                    >
-                      {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-                      {copied ? copy.copied : copy.copy}
-                    </button>
-                  </div>
+                <>
+                  <p className="min-w-0 break-all font-mono text-sm font-semibold tracking-[0.12em] text-white">
+                    {ambassador.code}
+                  </p>
                   <button
                     type="button"
-                    className="mt-1 min-h-11 text-sm font-medium text-white/70 hover:text-white"
+                    aria-label={copied ? copy.copied : copy.copy}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+                    onClick={() => void copyAmbassadorCode()}
+                  >
+                    {copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+                  </button>
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-white/55 hover:text-white"
                     onClick={() => setCodeDialogOpen(true)}
                   >
                     {copy.changeCode}
                   </button>
-                </div>
+                </>
               ) : (
-                <p className="mt-2 text-sm text-white/85">{copy.codeLater}</p>
+                <p className="text-sm text-white/85">{copy.codeLater}</p>
               )}
             </div>
           </div>
