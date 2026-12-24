@@ -45,12 +45,12 @@ export function AvatarPicker({ value, onChange, previewLabel }: AvatarPickerProp
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(value);
+  const [draftSource, setDraftSource] = useState({ open, value });
 
-  useEffect(() => {
-    if (open) {
-      setDraft(value);
-    }
-  }, [open, value]);
+  if (open !== draftSource.open || value !== draftSource.value) {
+    setDraftSource({ open, value });
+    if (open) setDraft(value);
+  }
 
   useEffect(() => {
     if (!open) return;

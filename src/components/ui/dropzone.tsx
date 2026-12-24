@@ -6,14 +6,17 @@ import {
   useCallback,
   useContext,
   useId,
+  useLayoutEffect,
   useMemo,
   useReducer,
+  useRef,
   useState,
   type HTMLAttributes,
   type LabelHTMLAttributes,
   type LiHTMLAttributes,
   type OlHTMLAttributes,
   type ReactNode,
+  type Ref,
 } from "react";
 import {
   useDropzone as rootUseDropzone,
@@ -63,12 +66,32 @@ const fileStatusReducer = <TUploadRes, TUploadError>(
     case "update-status":
       return state.map((fileStatus) => {
         if (fileStatus.id !== action.id) return fileStatus;
-        const { id: _id, type: _type, ...rest } = action;
+        const tries = action.status === "pending" ? fileStatus.tries + 1 : fileStatus.tries;
+        if (action.status === "pending") {
+          return {
+            ...fileStatus,
+            status: "pending",
+            result: undefined,
+            error: undefined,
+            tries,
+          };
+        }
+        if (action.status === "error") {
+          return {
+            ...fileStatus,
+            status: "error",
+            error: action.error,
+            result: undefined,
+            tries,
+          };
+        }
         return {
           ...fileStatus,
-          ...rest,
-          tries: action.status === "pending" ? fileStatus.tries + 1 : fileStatus.tries,
-        } as FileStatus<TUploadRes, TUploadError>;
+          status: "success",
+          result: action.result,
+          error: undefined,
+          tries,
+        };
       });
   }
 };
@@ -206,13 +229,13 @@ const useDropzone = <TUploadRes, TUploadError = string>(
   }, [fileStatuses, rootError]);
 
   const _uploadFile = useCallback(
-    async (file: File, id: string, tries = 0) => {
+    async function uploadFile(file: File, id: string, tries = 0) {
       const result = await pOnDropFile(file);
 
       if (result.status === "error") {
         if (autoRetry === true && tries < (maxRetryCount ?? Infinity)) {
           dispatch({ type: "update-status", id, status: "pending" });
-          return _uploadFile(file, id, tries + 1);
+          return uploadFile(file, id, tries + 1);
         }
 
         dispatch({
@@ -348,30 +371,44 @@ function Dropzone<TUploadRes, TUploadError>(props: DropzoneProps<TUploadRes, TUp
 }
 Dropzone.displayName = "Dropzone";
 
+function assignDomRef(
+  ref: Ref<HTMLDivElement> | undefined,
+  instance: HTMLDivElement | null,
+) {
+  if (!ref) return;
+  if (typeof ref === "function") {
+    ref(instance);
+    return;
+  }
+  ref.current = instance;
+}
+
 const DropZoneArea = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
   ({ className, children, ...props }, forwardedRef) => {
     const context = useDropzoneContext();
+    const nodeRef = useRef<HTMLDivElement | null>(null);
+    const rootProps = context?.getRootProps();
+    const dropzoneRef = rootProps?.ref;
 
-    if (!context) {
+    useLayoutEffect(() => {
+      const instance = nodeRef.current;
+      assignDomRef(dropzoneRef, instance);
+      assignDomRef(forwardedRef, instance);
+      return () => {
+        assignDomRef(dropzoneRef, null);
+        assignDomRef(forwardedRef, null);
+      };
+    }, [dropzoneRef, forwardedRef]);
+
+    if (!context || !rootProps) {
       throw new Error("DropzoneArea must be used within a Dropzone");
     }
 
-    const { onFocus, onBlur, onDragEnter, onDragLeave, onDrop, ref } = context.getRootProps();
+    const { onFocus, onBlur, onDragEnter, onDragLeave, onDrop } = rootProps;
 
     return (
       <div
-        ref={(instance) => {
-          if (typeof ref === "function") {
-            ref(instance);
-          } else if (ref) {
-            (ref as { current: HTMLDivElement | null }).current = instance;
-          }
-          if (typeof forwardedRef === "function") {
-            forwardedRef(instance);
-          } else if (forwardedRef) {
-            forwardedRef.current = instance;
-          }
-        }}
+        ref={nodeRef}
         onFocus={onFocus}
         onBlur={onBlur}
         onDragEnter={onDragEnter}

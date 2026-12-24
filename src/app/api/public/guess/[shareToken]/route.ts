@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAuth } from "@/lib/api-auth";
 import {
   CLIP_GUESS_GUEST_HEADER,
   GuessShareError,

@@ -166,34 +166,44 @@ function TeamSettingsContent() {
     });
   }
 
-  useEffect(() => {
-    const spotify = searchParams.get("spotify");
-    const spotifyError = searchParams.get("spotify_error");
-    const spotifyDetail = searchParams.get("spotify_detail");
+  const spotifyParam = searchParams.get("spotify");
+  const spotifyErrorParam = searchParams.get("spotify_error");
+  const spotifyDetailParam = searchParams.get("spotify_detail");
+  const spotifyFlashKey =
+    spotifyParam === "linked" || spotifyErrorParam
+      ? `${spotifyParam ?? ""}|${spotifyErrorParam ?? ""}|${spotifyDetailParam ?? ""}`
+      : null;
+  const [spotifyFlashKeySeen, setSpotifyFlashKeySeen] = useState<string | null>(null);
 
-    if (spotify === "linked") {
+  if (spotifyFlashKey && spotifyFlashKey !== spotifyFlashKeySeen) {
+    setSpotifyFlashKeySeen(spotifyFlashKey);
+    if (spotifyParam === "linked") {
       setSpotifyFlash({
         success: true,
         message: "Team Spotify account linked successfully.",
       });
-      window.history.replaceState({}, "", `/teams/${teamId}/settings`);
-    } else if (spotifyError) {
+    } else if (spotifyErrorParam) {
       const message =
-        spotifyError === "loopback_required"
+        spotifyErrorParam === "loopback_required"
           ? "Spotify cannot use VPN/LAN addresses for login. Open http://127.0.0.1:3000 while signed in, go to team settings, and connect Spotify there."
-          : spotifyError === "forbidden"
+          : spotifyErrorParam === "forbidden"
             ? "Only team admins can connect Spotify for this team."
-          : spotifyError === "account_switch_incomplete"
-            ? "Could not switch Spotify accounts. Log out at accounts.spotify.com, then try again."
-            : spotifyError === "invalid_state"
-              ? "Spotify login expired or was interrupted. Try again."
-              : spotifyDetail
-                ? `${spotifyError}: ${spotifyDetail}`
-                : `Spotify error: ${spotifyError}`;
+            : spotifyErrorParam === "account_switch_incomplete"
+              ? "Could not switch Spotify accounts. Log out at accounts.spotify.com, then try again."
+              : spotifyErrorParam === "invalid_state"
+                ? "Spotify login expired or was interrupted. Try again."
+                : spotifyDetailParam
+                  ? `${spotifyErrorParam}: ${spotifyDetailParam}`
+                  : `Spotify error: ${spotifyErrorParam}`;
       setSpotifyFlash({ success: false, message });
+    }
+  }
+
+  useEffect(() => {
+    if (spotifyParam === "linked" || spotifyErrorParam) {
       window.history.replaceState({}, "", `/teams/${teamId}/settings`);
     }
-  }, [searchParams, teamId]);
+  }, [spotifyParam, spotifyErrorParam, teamId]);
 
   const loadTeam = useCallback(async () => {
     begin();
@@ -214,7 +224,9 @@ function TeamSettingsContent() {
   }, [begin, end, teamId]);
 
   useEffect(() => {
-    void loadTeam();
+    void (async () => {
+      await loadTeam();
+    })();
   }, [loadTeam]);
 
   async function copyTeamId() {

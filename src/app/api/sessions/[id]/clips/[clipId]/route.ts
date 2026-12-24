@@ -8,7 +8,7 @@ export async function PATCH(_request: Request, context: RouteContext) {
   const { session, error } = await requireAuth();
   if (error) return error;
 
-  const { id, clipId } = await context.params;
+  const { id } = await context.params;
   const userId = session!.user!.id;
 
   try {

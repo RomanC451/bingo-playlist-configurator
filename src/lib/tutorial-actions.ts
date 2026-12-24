@@ -1,5 +1,3 @@
-import type { TutorialId } from "@/lib/tutorials";
-
 export type TutorialStepAction =
   | "open-audio-upload"
   | "open-clip-guess"

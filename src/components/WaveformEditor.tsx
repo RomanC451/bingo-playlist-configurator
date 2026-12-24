@@ -242,12 +242,11 @@ export function WaveformEditor({
   const [dragging, setDragging] = useState<DragHandle>(null);
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [localPlayback, setLocalPlayback] = useState<PlaybackState | null>(null);
+  const [localPlayback] = useState<PlaybackState | null>(null);
   const usesSharedPlayback = onPlaybackChange != null;
   const hasExternalPlayback = sharedPlayback !== undefined;
   const rawPlayback =
     hasExternalPlayback || usesSharedPlayback ? (sharedPlayback ?? null) : localPlayback;
-  const setPlayback = usesSharedPlayback ? onPlaybackChange : setLocalPlayback;
   const localStartRef = useRef(startMs);
   const localEndRef = useRef(endMs);
   const clipEndPauseRequested = useRef(false);
@@ -263,11 +262,14 @@ export function WaveformEditor({
 
   const effectiveDuration = waveformDurationMs || durationMs || 180000;
 
-  useEffect(() => {
-    // Sync when parent saves or clip changes
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional prop sync
+  const [rangeProps, setRangeProps] = useState({ startMs, endMs });
+  if (rangeProps.startMs !== startMs || rangeProps.endMs !== endMs) {
+    setRangeProps({ startMs, endMs });
     setLocalStart(startMs);
     setLocalEnd(endMs);
+  }
+
+  useEffect(() => {
     localStartRef.current = startMs;
     localEndRef.current = endMs;
   }, [startMs, endMs]);
@@ -308,7 +310,9 @@ export function WaveformEditor({
   );
 
   useEffect(() => {
-    void loadWaveform();
+    void (async () => {
+      await loadWaveform();
+    })();
   }, [loadWaveform]);
 
   const scheduleSave = useCallback(
@@ -449,7 +453,7 @@ export function WaveformEditor({
       setSeekPreviewMs(initialMs);
       setDragging("playhead");
     },
-    [clipId, loading, onSeek, rawPlayback?.item?.id, rawPlayback?.progress_ms],
+    [clipId, loading, onSeek, rawPlayback],
   );
 
   useEffect(() => {

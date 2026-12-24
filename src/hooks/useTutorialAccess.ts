@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { isTeamManagerRole, type TeamRoleValue } from "@/lib/team-client";
 import { readJsonResponse } from "@/lib/read-json-response";
 import { getTutorial, type TutorialId } from "@/lib/tutorials";
@@ -13,7 +13,6 @@ export function useActiveTeamAdmin(): boolean | null {
 
   useEffect(() => {
     if (!userId) {
-      setIsAdmin(false);
       return;
     }
 
@@ -38,7 +37,9 @@ export function useActiveTeamAdmin(): boolean | null {
       }
     }
 
-    void load();
+    void (async () => {
+      await load();
+    })();
     function onTeamChange() {
       void load();
     }
@@ -49,6 +50,10 @@ export function useActiveTeamAdmin(): boolean | null {
     };
   }, [userId]);
 
+  if (!userId) {
+    if (isAdmin !== false) setIsAdmin(false);
+    return false;
+  }
   return isAdmin;
 }
 

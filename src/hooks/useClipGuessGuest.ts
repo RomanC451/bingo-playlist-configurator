@@ -1,25 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { guestStorageKey } from "@/lib/clip-guess-shared";
 
+function subscribeGuestId(onStoreChange: () => void) {
+  window.addEventListener("storage", onStoreChange);
+  return () => window.removeEventListener("storage", onStoreChange);
+}
+
+function readGuestId(shareToken: string | null) {
+  if (!shareToken) return null;
+  const key = guestStorageKey(shareToken);
+  let id = localStorage.getItem(key);
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem(key, id);
+  }
+  return id;
+}
+
 export function useClipGuessGuestId(shareToken: string | null) {
-  const [guestId, setGuestId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!shareToken) {
-      setGuestId(null);
-      return;
-    }
-
-    const key = guestStorageKey(shareToken);
-    let id = localStorage.getItem(key);
-    if (!id) {
-      id = crypto.randomUUID();
-      localStorage.setItem(key, id);
-    }
-    setGuestId(id);
-  }, [shareToken]);
-
-  return guestId;
+  return useSyncExternalStore(
+    subscribeGuestId,
+    () => readGuestId(shareToken),
+    () => null,
+  );
 }

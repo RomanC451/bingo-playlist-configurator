@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ExternalLink, FileText, Gift, Upload, X } from "lucide-react";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GiveawayAvatar } from "@/components/giveaway/GiveawayAvatar";
@@ -27,6 +27,24 @@ import type { GiveawayComment } from "@/lib/giveaway/types";
 import { cn } from "@/lib/utils";
 
 const ANIMATION_STORAGE_KEY = "giveaway-draw-animation";
+const ANIMATION_EVENT = "giveaway-draw-animation-changed";
+
+function subscribeDrawAnimation(onStoreChange: () => void) {
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(ANIMATION_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(ANIMATION_EVENT, onStoreChange);
+  };
+}
+
+function getDrawAnimationSnapshot() {
+  return resolveDrawAnimationId(localStorage.getItem(ANIMATION_STORAGE_KEY));
+}
+
+function getDrawAnimationServerSnapshot() {
+  return null;
+}
 const EXPORTCOMMENTS_SITE = "https://exportcomments.com/";
 const MAX_CSV_BYTES = 15 * 1024 * 1024;
 
@@ -119,7 +137,13 @@ export default function GiveawayPage() {
 
   const [uniqueUsers, setUniqueUsers] = useState(true);
   const [requireTag, setRequireTag] = useState(true);
-  const [animation, setAnimation] = useState<DrawAnimationId>("shuffle");
+  const storedAnimation = useSyncExternalStore(
+    subscribeDrawAnimation,
+    getDrawAnimationSnapshot,
+    getDrawAnimationServerSnapshot,
+  );
+  const [animationOverride, setAnimationOverride] = useState<DrawAnimationId | null>(null);
+  const animation = animationOverride ?? storedAnimation ?? "shuffle";
 
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [spinning, setSpinning] = useState(false);
@@ -129,7 +153,9 @@ export default function GiveawayPage() {
   const [backups, setBackups] = useState<GiveawayComment[]>([]);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const targetRef = useRef<GiveawayComment | null>(null);
-  targetRef.current = target;
+  useEffect(() => {
+    targetRef.current = target;
+  }, [target]);
 
   const handleDropzoneComments = useCallback((imported: GiveawayComment[], source: string) => {
     setComments(imported);
@@ -149,14 +175,10 @@ export default function GiveawayPage() {
     });
   }, [comments, excluded, uniqueUsers, requireTag]);
 
-  useEffect(() => {
-    const stored = resolveDrawAnimationId(localStorage.getItem(ANIMATION_STORAGE_KEY));
-    if (stored) setAnimation(stored);
-  }, []);
-
   function chooseAnimation(id: DrawAnimationId) {
-    setAnimation(id);
+    setAnimationOverride(id);
     localStorage.setItem(ANIMATION_STORAGE_KEY, id);
+    window.dispatchEvent(new Event(ANIMATION_EVENT));
   }
 
   function runDraw(pool: GiveawayComment[]) {

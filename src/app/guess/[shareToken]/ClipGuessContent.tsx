@@ -174,11 +174,9 @@ export function ClipGuessContent({ shareToken }: ClipGuessContentProps) {
   const selectedGuessIsValid =
     selectedGuess != null && choices.some((choice) => choice.id === selectedGuess);
 
-  useEffect(() => {
-    if (selectedGuess && !choices.some((choice) => choice.id === selectedGuess)) {
-      setSelectedGuess(null);
-    }
-  }, [choices, selectedGuess]);
+  if (selectedGuess && !choices.some((choice) => choice.id === selectedGuess)) {
+    setSelectedGuess(null);
+  }
 
   useEffect(() => {
     if (!currentClip) return;
@@ -189,7 +187,7 @@ export function ClipGuessContent({ shareToken }: ClipGuessContentProps) {
         replayCount: 0,
       };
     }
-  }, [currentClip?.id]);
+  }, [currentClip]);
 
   const loadState = useCallback(async () => {
     if (!guestId) return;
@@ -236,7 +234,9 @@ export function ClipGuessContent({ shareToken }: ClipGuessContentProps) {
   }, [begin, end, guestId, shareToken]);
 
   useEffect(() => {
-    void loadState();
+    void (async () => {
+      await loadState();
+    })();
   }, [loadState]);
 
   const isCurrentTrack =
@@ -345,13 +345,18 @@ export function ClipGuessContent({ shareToken }: ClipGuessContentProps) {
     await startClip(currentClip);
   }, [clipPlayback.ready, complete, currentClip, lastResult, startClip]);
 
+  if (
+    clipPhase === "playing" &&
+    clipDuration > 0 &&
+    progressInClip >= clipDuration - 150
+  ) {
+    setClipPhase("ended");
+  }
+
   useEffect(() => {
-    if (clipPhase !== "playing" || clipDuration <= 0) return;
-    if (progressInClip >= clipDuration - 150) {
-      setClipPhase("ended");
-      void clipPlayback.pause();
-    }
-  }, [clipPhase, progressInClip, clipDuration, clipPlayback]);
+    if (clipPhase !== "ended") return;
+    void clipPlayback.pause();
+  }, [clipPhase, clipPlayback]);
 
   async function submitGuess() {
     if (!guestId || !currentClip || !selectedGuessIsValid || submitting || lastResult) return;

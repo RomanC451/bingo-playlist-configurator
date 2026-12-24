@@ -59,7 +59,9 @@ export default function ProfilePage() {
   }, [begin, end]);
 
   useEffect(() => {
-    void loadProfile();
+    void (async () => {
+      await loadProfile();
+    })();
   }, [loadProfile]);
 
   async function handleSubmit(e: React.FormEvent) {

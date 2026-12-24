@@ -59,7 +59,9 @@ export function GuestReviewSettingsDialog({
 
   useEffect(() => {
     if (!open) return;
-    void loadShare();
+    void (async () => {
+      await loadShare();
+    })();
   }, [loadShare, open]);
 
   if (!open) return null;

@@ -1,22 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
 import { CheckCircle2, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StartTutorialButton } from "@/components/tutorial/StartTutorialButton";
-import { useTutorialCompletionRevision } from "@/hooks/useTutorialCompletionRevision";
+import { useTutorialCompleted } from "@/hooks/useTutorialCompletion";
 import { useActiveTeamAdmin } from "@/hooks/useTutorialAccess";
-import { isTutorialCompleted, resetAllTutorialCompletions } from "@/lib/tutorial";
+import { resetAllTutorialCompletions } from "@/lib/tutorial";
 import { getTutorial, type TutorialId } from "@/lib/tutorials";
 import { getTutorialCategoriesForUser } from "@/lib/tutorials/tutorial-categories";
 
 function TutorialRow({ tutorialId }: { tutorialId: TutorialId }) {
-  const completionRevision = useTutorialCompletionRevision();
-  const completed = useMemo(
-    () => isTutorialCompleted(tutorialId),
-    [completionRevision, tutorialId],
-  );
+  const completed = useTutorialCompleted(tutorialId);
   const tutorial = getTutorial(tutorialId);
 
   return (

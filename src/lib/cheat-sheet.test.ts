@@ -14,6 +14,36 @@ import {
 } from "./cheat-sheet/types.ts";
 import { buildCheatSheet, displayWinLabel, formatCheatSheetText } from "./cheat-sheet/wins.ts";
 
+async function fixtureBingoPdf(): Promise<Uint8Array> {
+  const { PDFDocument, StandardFonts } = await import("pdf-lib");
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+
+  const card = doc.addPage([400, 500]);
+  card.drawText("Card #1", { x: 160, y: 460, size: 10, font });
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 3; col++) {
+      card.drawText(`Song ${row}${col}`, {
+        x: 40 + col * 110,
+        y: 380 - row * 80,
+        size: 10,
+        font,
+      });
+    }
+  }
+
+  const cheatSheet = doc.addPage([400, 500]);
+  cheatSheet.drawText(CHEAT_SHEET_STOP_MARKER, { x: 40, y: 460, size: 10, font });
+
+  const songList = doc.addPage([400, 500]);
+  songList.drawText(SONG_LIST_MARKER, { x: 40, y: 460, size: 10, font });
+  songList.drawText("Fixture mix", { x: 40, y: 430, size: 10, font });
+  songList.drawText("1. Song 00 - Artist", { x: 40, y: 400, size: 10, font });
+  songList.drawText("2. Song 11 - Artist", { x: 40, y: 380, size: 10, font });
+
+  return doc.save();
+}
+
 describe("cheat-sheet normalize", () => {
   it("collapses whitespace in cell text", () => {
     assert.equal(normalizeCellText("  Don't   Stop  "), "Don't Stop");
@@ -166,44 +196,30 @@ describe("cheat-sheet song list", () => {
   });
 
   it("reads the song list from a generated bingo-cards PDF", async () => {
-    const { access, readFile } = await import("node:fs/promises");
-    const sample = "D:/bingo-cards/tmp/spotify_import/spotify_5x5_20260909_120324.pdf";
-    try {
-      await access(sample);
-    } catch {
-      return;
-    }
     const { extractBingoPdf } = await import("./cheat-sheet/pdf.ts");
-    const extracted = await extractBingoPdf(new Uint8Array(await readFile(sample)));
-    assert.equal(extracted.cards.length, 20);
-    assert.equal(extracted.tracks.length, 34);
-    assert.equal(extracted.tracks[0]!.name, "Freed From Desire");
-    assert.equal(extracted.tracks[12]!.name, "Inima mea de 16 ani");
-    assert.match(extracted.playlistName, /BINGO MUZICAL/i);
+    const extracted = await extractBingoPdf(await fixtureBingoPdf());
+    assert.equal(extracted.cards.length, 1);
+    assert.equal(extracted.cards[0]?.songsMatrix[0]?.[0], "Song 00");
+    assert.equal(extracted.tracks.length, 2);
+    assert.equal(extracted.tracks[0]?.name, "Song 00");
+    assert.equal(extracted.playlistName, "Fixture mix");
   });
 
   it("drops default cheat-sheet pages and keeps cards plus the song list", async () => {
-    const { access, readFile } = await import("node:fs/promises");
-    const sample = "D:/bingo-cards/tmp/spotify_import/spotify_5x5_20260909_120324.pdf";
-    try {
-      await access(sample);
-    } catch {
-      return;
-    }
     const { extractBingoPdf } = await import("./cheat-sheet/pdf.ts");
     const { stripDefaultCheatSheetPages } = await import("./cheat-sheet/strip-pdf.ts");
-    const original = new Uint8Array(await readFile(sample));
+    const original = await fixtureBingoPdf();
     const extracted = await extractBingoPdf(original);
     const stripped = await stripDefaultCheatSheetPages(original, extracted.pages);
     const strippedExtracted = await extractBingoPdf(stripped);
 
-    assert.equal(extracted.pages.length, 23);
-    assert.equal(strippedExtracted.pages.length, 21);
+    assert.equal(extracted.pages.length, 3);
+    assert.equal(strippedExtracted.pages.length, 2);
     assert.ok(extracted.pages.some((page) => page.text.includes(CHEAT_SHEET_STOP_MARKER)));
     assert.ok(strippedExtracted.pages.every((page) => !page.text.includes(CHEAT_SHEET_STOP_MARKER)));
     assert.ok(strippedExtracted.pages.some((page) => page.text.includes(SONG_LIST_MARKER)));
-    assert.equal(strippedExtracted.cards.length, 20);
-    assert.equal(strippedExtracted.tracks.length, 34);
+    assert.equal(strippedExtracted.cards.length, 1);
+    assert.equal(strippedExtracted.tracks.length, 2);
   });
 });
 

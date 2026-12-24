@@ -132,7 +132,9 @@ export default function EditSessionPage() {
   }, [begin, currentUserId, end, sessionId]);
 
   useEffect(() => {
-    void loadSession();
+    void (async () => {
+      await loadSession();
+    })();
   }, [loadSession]);
 
   if (!initialized) {

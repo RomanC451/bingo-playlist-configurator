@@ -503,13 +503,14 @@ export default function TrackEditPage() {
     }
 
     let cancelled = false;
-    setTracksReady(false);
 
-    void fetchSessionTracks().then((tracks) => {
+    void (async () => {
+      setTracksReady(false);
+      const tracks = await fetchSessionTracks();
       if (cancelled) return;
       setSessionTracks(tracks);
       setTracksReady(true);
-    });
+    })();
 
     return () => {
       cancelled = true;
@@ -523,12 +524,11 @@ export default function TrackEditPage() {
 
     let cancelled = false;
 
-    setInitialized(false);
-    setDraftInitialized(false);
-    setError(null);
-    begin();
-
-    async function loadDetail() {
+    void (async () => {
+      setInitialized(false);
+      setDraftInitialized(false);
+      setError(null);
+      begin();
       try {
         const detailResult = await fetchDetail();
         if (cancelled) return;
@@ -553,9 +553,7 @@ export default function TrackEditPage() {
           end();
         }
       }
-    }
-
-    void loadDetail();
+    })();
 
     return () => {
       cancelled = true;
@@ -581,21 +579,24 @@ export default function TrackEditPage() {
     };
   }, [clipId, mergedSessionTracks]);
 
-  useEffect(() => {
+  const [clipIdSeen, setClipIdSeen] = useState(clipId);
+  if (clipId !== clipIdSeen) {
+    setClipIdSeen(clipId);
     setActivePreviewKey("editor");
-  }, [clipId]);
-
-  useEffect(() => {
     setShowAllVersions(false);
-  }, [clipId]);
+  }
 
-  useEffect(() => {
-    if (!detail) return;
+  const [draftSource, setDraftSource] = useState<{
+    detail: typeof detail;
+    clipId: string;
+  } | null>(null);
+  if (detail && (draftSource?.detail !== detail || draftSource.clipId !== clipId)) {
     const range = savedRange(detail);
+    setDraftSource({ detail, clipId });
     setDraftStartMs(range.startMs);
     setDraftEndMs(range.endMs);
     setDraftInitialized(true);
-  }, [detail, clipId]);
+  }
 
   const saved = useMemo(
     () => (detail ? savedRange(detail) : { startMs: 0, endMs: 0 }),

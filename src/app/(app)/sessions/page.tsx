@@ -136,18 +136,34 @@ function SessionsContent() {
     }
   }, [begin, end, currentUserId]);
 
-  useEffect(() => {
-    const spotify = searchParams.get("spotify");
-    const spotifyError = searchParams.get("spotify_error");
-    const spotifyDetail = searchParams.get("spotify_detail");
-    if (spotify || spotifyError) {
-      setFlash({ spotify, spotifyError, spotifyDetail });
-      window.history.replaceState({}, "", "/sessions");
-    }
-  }, [searchParams]);
+  const spotifyParam = searchParams.get("spotify");
+  const spotifyErrorParam = searchParams.get("spotify_error");
+  const spotifyDetailParam = searchParams.get("spotify_detail");
+  const flashKey =
+    spotifyParam || spotifyErrorParam
+      ? `${spotifyParam ?? ""}|${spotifyErrorParam ?? ""}|${spotifyDetailParam ?? ""}`
+      : null;
+  const [flashKeySeen, setFlashKeySeen] = useState<string | null>(null);
+
+  if (flashKey && flashKey !== flashKeySeen) {
+    setFlashKeySeen(flashKey);
+    setFlash({
+      spotify: spotifyParam,
+      spotifyError: spotifyErrorParam,
+      spotifyDetail: spotifyDetailParam,
+    });
+  }
 
   useEffect(() => {
-    void loadAll();
+    if (spotifyParam || spotifyErrorParam) {
+      window.history.replaceState({}, "", "/sessions");
+    }
+  }, [spotifyParam, spotifyErrorParam]);
+
+  useEffect(() => {
+    void (async () => {
+      await loadAll();
+    })();
   }, [loadAll]);
 
   useEffect(() => {

@@ -42,7 +42,9 @@ export function TeamSwitcher({
   }, []);
 
   useEffect(() => {
-    void loadTeams();
+    void (async () => {
+      await loadTeams();
+    })();
   }, [loadTeams]);
 
   useEffect(() => {

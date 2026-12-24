@@ -22,15 +22,17 @@ export function DeleteTeamDialog({
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [confirmation, setConfirmation] = useState("");
+  const [openSeen, setOpenSeen] = useState(open);
 
   const nameMatches = confirmation === teamName;
 
+  if (open !== openSeen) {
+    setOpenSeen(open);
+    if (!open) setConfirmation("");
+  }
+
   useEffect(() => {
-    if (!open) {
-      setConfirmation("");
-      return;
-    }
-    inputRef.current?.focus();
+    if (open) inputRef.current?.focus();
   }, [open]);
 
   useEffect(() => {

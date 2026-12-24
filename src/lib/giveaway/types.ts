@@ -8,7 +8,7 @@ export interface GiveawayComment {
   thumbnailUrl: string | null;
 }
 
-export interface GiveawayEntry extends GiveawayComment {}
+export type GiveawayEntry = GiveawayComment;
 
 export interface GiveawayFilters {
   uniqueUsers: boolean;
