@@ -61,6 +61,7 @@ type Dashboard = {
 };
 
 const LEVEL_STOPS = [...AMBASSADOR_LEVELS].sort((a, b) => a.minPoints - b.minPoints);
+const LEVEL_MARKS = [1 / 6, (1 / 6 + 1) / 2, 1] as const;
 
 export function AmbassadorDashboard() {
   const router = useRouter();
@@ -294,15 +295,25 @@ export function AmbassadorDashboard() {
             <div className="relative">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute left-0 right-[16.666%] top-[7px] h-1 -translate-y-1/2 rounded-full bg-white/15"
+                className="pointer-events-none absolute left-0 right-[7px] top-[7px] h-1 -translate-y-1/2 rounded-full bg-white/15"
               >
                 <div className="h-full rounded-full bg-[#ff4fa3]" style={{ width: `${levelLineFill(dashboard.points)}%` }} />
               </div>
-              <ol className="relative grid grid-cols-3">
-                {LEVEL_STOPS.map((level) => {
+              <ol className="relative">
+                <li aria-hidden="true" className="invisible flex flex-col items-end">
+                  <span className="size-3.5" />
+                  <p className="mt-2 text-xs font-semibold sm:text-sm">{ambassadorLevelName(LEVEL_STOPS[LEVEL_STOPS.length - 1].name, lang)}</p>
+                  <p className="text-[11px] sm:text-xs">{formatAmbassadorPoints(LEVEL_STOPS[LEVEL_STOPS.length - 1].minPoints, lang)}</p>
+                </li>
+                {LEVEL_STOPS.map((level, index) => {
                   const reached = dashboard.points >= level.minPoints;
+                  const last = index === LEVEL_STOPS.length - 1;
                   return (
-                    <li key={level.id} className="relative z-10 flex flex-col items-center text-center">
+                    <li
+                      key={level.id}
+                      className={`absolute top-0 z-10 flex flex-col ${last ? "right-0 items-end text-right" : "items-center text-center"}`}
+                      style={last ? undefined : { left: `calc((100% - 7px) * ${LEVEL_MARKS[index]})`, transform: "translateX(-50%)" }}
+                    >
                       <span
                         className={`size-3.5 rounded-full border-2 ${reached ? "border-[#ffe14a] bg-[#ffe14a]" : "border-white/45 bg-[#141414]"}`}
                         aria-hidden="true"
@@ -513,19 +524,17 @@ function levelLineFill(points: number) {
   if (points <= 0) return 0;
   if (points >= last) return 100;
 
-  // The track starts before the first checkpoint. That lead-in is half as long
-  // as each gap between checkpoints, because the checkpoints sit at column centers.
-  const lead = 0.5;
-  const units = lead + (stops.length - 1);
   if (points < stops[0]) {
-    return Math.round((points / stops[0]) * (lead / units) * 100);
+    return Math.round((points / stops[0]) * LEVEL_MARKS[0] * 100);
   }
   for (let index = 1; index < stops.length; index += 1) {
     const from = stops[index - 1];
     const to = stops[index];
     if (points <= to) {
       const segment = (points - from) / (to - from);
-      return Math.round(((lead + index - 1 + segment) / units) * 100);
+      const start = LEVEL_MARKS[index - 1];
+      const end = LEVEL_MARKS[index];
+      return Math.round((start + segment * (end - start)) * 100);
     }
   }
   return 100;
