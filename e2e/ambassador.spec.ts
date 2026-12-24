@@ -1,0 +1,138 @@
+import { expect, test } from "@playwright/test";
+import { prisma } from "../src/lib/db";
+import { E2E_USER } from "./helpers/seed";
+
+const PROOF_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+async function signInOrganizer(page: import("@playwright/test").Page) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_USER.email);
+  await page.getByLabel("Password").fill(E2E_USER.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible({ timeout: 15000 });
+}
+
+async function ensureEdition() {
+  const latest = await prisma.bingoEdition.findFirst({
+    orderBy: { number: "desc" },
+    select: { id: true, number: true },
+  });
+  if (latest) return latest;
+
+  return prisma.bingoEdition.create({
+    data: { number: 1, name: "E2E Edition" },
+    select: { id: true, number: true },
+  });
+}
+
+test.describe("ambassadors", () => {
+  test.afterAll(async () => {
+    await prisma.ambassador.deleteMany({
+      where: { email: { startsWith: "e2e-ambassador-" } },
+    });
+    await prisma.$disconnect();
+  });
+
+  test("lets an ambassador sign up, log an action, and see the approved score", async ({
+    browser,
+  }) => {
+    test.setTimeout(90_000);
+    await ensureEdition();
+
+    const stamp = Date.now();
+    const name = `E2E Ambassador ${stamp}`;
+    const email = `e2e-ambassador-${stamp}@test.local`;
+    const code = `E2E${String(stamp).slice(-6)}`;
+
+    const ambassadorContext = await browser.newContext();
+    const ambassadorPage = await ambassadorContext.newPage();
+
+    await ambassadorPage.goto("/ambassador");
+    await expect(ambassadorPage).toHaveURL(/\/ambassador\/login/);
+
+    await ambassadorPage.goto("/ambassador/register");
+    await ambassadorPage.getByLabel("Name").fill(name);
+    await ambassadorPage.getByLabel("Email").fill(email);
+    await ambassadorPage.getByLabel("Password").fill("testpassword123");
+    await ambassadorPage.getByRole("button", { name: "Request access" }).click();
+    await expect(ambassadorPage.getByRole("heading", { name: `Hello, ${name}` })).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(
+      ambassadorPage.getByText("Your signup is waiting for the organizing team to confirm it."),
+    ).toBeVisible();
+    await expect(ambassadorPage.getByRole("heading", { name: "Add an action" })).toHaveCount(0);
+
+    const organizerContext = await browser.newContext();
+    const organizerPage = await organizerContext.newPage();
+    await signInOrganizer(organizerPage);
+    await organizerPage.goto("/ambassadors");
+    await expect(organizerPage.getByRole("heading", { name: "Ambassadors" })).toBeVisible({
+      timeout: 15000,
+    });
+
+    const signup = organizerPage.locator("li").filter({ hasText: email });
+    await expect(signup.getByText(name)).toBeVisible();
+    await signup.getByRole("button", { name: "Confirm" }).click();
+    await expect(signup).toHaveCount(0, { timeout: 15000 });
+
+    await ambassadorPage.reload();
+    await expect(ambassadorPage.getByRole("heading", { name: "Choose your code" })).toBeVisible({
+      timeout: 15000,
+    });
+    await ambassadorPage.getByPlaceholder("MARIA10").fill(code);
+    await ambassadorPage.getByRole("button", { name: "Save code" }).click();
+    await expect(ambassadorPage.getByText(code)).toBeVisible({ timeout: 15000 });
+    await expect(ambassadorPage.getByText("0 points", { exact: true })).toBeVisible();
+
+    await ambassadorPage.getByLabel("Screenshot").setInputFiles({
+      name: "share.png",
+      mimeType: "image/png",
+      buffer: PROOF_PNG,
+    });
+    await ambassadorPage.getByPlaceholder("https://").fill(`https://example.com/e2e-${stamp}`);
+    await ambassadorPage.getByRole("button", { name: "Submit for review" }).click();
+    await expect(ambassadorPage.getByText("5 points waiting for review")).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(ambassadorPage.getByText("Share of an official post", { exact: true })).toBeVisible();
+
+    await organizerPage.reload();
+    const action = organizerPage.locator("li").filter({ hasText: name }).filter({
+      hasText: "Share of an official post",
+    });
+    await expect(action.getByRole("img", { name: `Screenshot from ${name}` })).toBeVisible({
+      timeout: 15000,
+    });
+    await action.getByRole("button", { name: "Approve" }).click();
+    await expect(action.getByRole("button", { name: "Approve" })).toHaveCount(0, { timeout: 15000 });
+
+    await ambassadorPage.reload();
+    await expect(ambassadorPage.locator("p.text-3xl")).toHaveText("5 points", {
+      timeout: 15000,
+    });
+    await expect(ambassadorPage.getByText("5 points waiting for review")).toHaveCount(0);
+
+    await ambassadorPage.getByRole("button", { name: "Sign out" }).click();
+    await expect(ambassadorPage).toHaveURL(/\/ambassador\/login/, { timeout: 15000 });
+
+    await ambassadorContext.close();
+    await organizerContext.close();
+  });
+
+  test("rejects a bad ambassador password and keeps organizer pages closed", async ({ page }) => {
+    await page.goto("/ambassador/login");
+    await page.getByLabel("Email").fill("missing-ambassador@test.local");
+    await page.getByLabel("Password").fill("wrongpassword");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByText("Invalid email or password.")).toBeVisible({
+      timeout: 15000,
+    });
+
+    await page.goto("/ambassadors");
+    await expect(page).toHaveURL(/\/login/);
+  });
+});
