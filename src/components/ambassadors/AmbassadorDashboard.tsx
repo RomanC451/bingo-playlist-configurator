@@ -352,11 +352,11 @@ export function AmbassadorDashboard() {
               {dashboard.actions.map((action) => {
                 const label = ambassadorActionLabel(action.type, lang, action.label);
                 return (
-                <li key={action.id} className="flex gap-3 rounded-[22px] border border-[#e4d3b4] bg-[#fffaf1] p-3">
+                <li key={action.id} className="overflow-hidden rounded-[22px] border border-[#e4d3b4] bg-[#fffaf1]">
                   {action.hasProof ? (
                     <button
                       type="button"
-                      className="h-16 w-16 min-h-11 min-w-11 shrink-0 overflow-hidden rounded-2xl border border-black/10 bg-white"
+                      className="relative block w-full bg-[#efe4cf]"
                       onClick={() =>
                         setProofPreview({
                           src: `/api/ambassador/actions/${action.id}/proof`,
@@ -368,21 +368,26 @@ export function AmbassadorDashboard() {
                       <img
                         src={`/api/ambassador/actions/${action.id}/proof`}
                         alt={copy.screenshotOf(label)}
-                        className="h-full w-full object-cover"
+                        className="mx-auto max-h-72 w-full object-contain"
                       />
+                      <span className="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] rounded-full bg-[#141414]/80 px-2.5 py-1 text-left text-xs font-semibold text-white">
+                        {label}
+                      </span>
                     </button>
                   ) : (
-                    <div
-                      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-black/10 bg-[#efe4cf] text-[#5c564c]"
-                      role="img"
-                      aria-label={copy.participant}
-                    >
-                      <PersonIcon />
+                    <div className="flex items-center gap-3 px-3 pt-3">
+                      <div
+                        className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-black/10 bg-[#efe4cf] text-[#5c564c]"
+                        role="img"
+                        aria-label={copy.participant}
+                      >
+                        <PersonIcon />
+                      </div>
+                      <p className="font-medium">{label}</p>
                     </div>
                   )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="font-medium">{label}</p>
+                  <div className="min-w-0 p-3">
+                    <div className="flex items-start justify-end gap-3">
                       <StatusPill status={action.status} points={action.points || pointsForStoredAction(action.type)} copy={copy} lang={lang} />
                     </div>
                     {action.participantName && <p className="text-sm text-[#3f3a33]">{action.participantName}</p>}
@@ -682,6 +687,7 @@ function AddActivityDialog({
   const titleId = useId();
   const panelRef = useRef<HTMLFormElement>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [type, setType] = useState<SocialActionType>(initialType);
   const [proofUrl, setProofUrl] = useState("");
   const [note, setNote] = useState("");
@@ -781,21 +787,29 @@ function AddActivityDialog({
           <p className="text-sm font-medium">
             {copy.screenshot} <span className="font-normal text-[#3f3a33]">{copy.required}</span>
           </p>
-          <label className={`mt-1 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed bg-white px-4 py-5 text-center focus-within:ring-2 focus-within:ring-[#d4146a] ${screenshotError ? "border-red-500" : "border-[#d4146a]/50"}`}>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif,image/*"
+            aria-label={copy.screenshot}
+            className="sr-only"
+            onChange={(event) => chooseProof(event.target.files?.[0] ?? null)}
+          />
+          <button
+            type="button"
+            className={`mt-1 flex min-h-24 w-full flex-col items-center justify-center rounded-2xl border border-dashed bg-white px-4 py-5 text-center focus-visible:ring-2 focus-visible:ring-[#d4146a] ${screenshotError ? "border-red-500" : "border-[#d4146a]/50"}`}
+            onClick={() => fileRef.current?.click()}
+          >
             <span className="text-sm font-medium text-[#d4146a]">{copy.chooseScreenshot}</span>
             <span className="mt-1 text-sm text-[#3f3a33]">{copy.screenshotTypes}</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              aria-label={copy.screenshot}
-              className="sr-only"
-              onChange={(event) => chooseProof(event.target.files?.[0] ?? null)}
-            />
-          </label>
+          </button>
           {previewUrl && (
-            <div className="mt-3 overflow-hidden rounded-2xl border border-black/10 bg-white">
+            <div className="relative mt-3 overflow-hidden rounded-2xl border border-black/10 bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={previewUrl} alt={copy.screenshotPreview} className="max-h-40 w-full object-contain" />
+              <img src={previewUrl} alt={copy.screenshotPreview} className="max-h-56 w-full object-contain" />
+              <span className="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] rounded-full bg-[#141414]/80 px-2.5 py-1 text-xs font-semibold text-white">
+                {ambassadorActionLabel(type, lang, AMBASSADOR_ACTION_LABELS[type])}
+              </span>
               <p className="truncate px-3 py-2 text-sm text-[#3f3a33]">{proof?.name}</p>
             </div>
           )}

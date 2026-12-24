@@ -70,7 +70,7 @@ export async function POST(request: Request) {
           type,
           proofUrl: proofUrl.url,
           proofImage: Buffer.from(bytes),
-          proofMimeType: file.type,
+          proofMimeType: proofCheck.mimeType,
           proofHash: hash,
           note: note || null,
         },

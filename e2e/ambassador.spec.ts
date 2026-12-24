@@ -123,6 +123,9 @@ test.describe("ambassadors", () => {
         .getByText("În așteptare", { exact: true }),
     ).toBeVisible();
     await expect(ambassadorPage.getByText("Distribuire a unei postări oficiale", { exact: true })).toBeVisible();
+    await expect(
+      ambassadorPage.getByRole("img", { name: "Captură de ecran pentru Distribuire a unei postări oficiale" }),
+    ).toBeVisible();
 
     await ambassadorPage.getByRole("button", { name: "Adaugă o activitate" }).click();
     await addActivity.getByLabel("Activitate").selectOption("OWN_POST");
@@ -140,6 +143,9 @@ test.describe("ambassadors", () => {
       timeout: 15000,
     });
     await expect(ambassadorPage.getByText("Postare proprie despre eveniment", { exact: true })).toBeVisible();
+    await expect(
+      ambassadorPage.getByRole("img", { name: "Captură de ecran pentru Postare proprie despre eveniment" }),
+    ).toBeVisible();
 
     await organizerPage.reload();
     const action = organizerPage.locator("li").filter({ hasText: name }).filter({
