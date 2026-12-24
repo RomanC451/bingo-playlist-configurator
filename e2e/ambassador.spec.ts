@@ -64,7 +64,7 @@ test.describe("ambassadors", () => {
     await expect(
       ambassadorPage.getByText("Your signup is waiting for the organizing team to confirm it."),
     ).toBeVisible();
-    await expect(ambassadorPage.getByRole("heading", { name: "New account tasks" })).toHaveCount(0);
+    await expect(ambassadorPage.getByRole("heading", { name: "Getting started" })).toHaveCount(0);
     await expect(ambassadorPage.getByRole("heading", { name: "Change password" })).toHaveCount(0);
 
     const organizerContext = await browser.newContext();
@@ -81,43 +81,42 @@ test.describe("ambassadors", () => {
     await expect(signup).toHaveCount(0, { timeout: 15000 });
 
     await ambassadorPage.reload();
-    await expect(ambassadorPage.getByRole("heading", { name: "New account tasks" })).toBeVisible({
+    await expect(ambassadorPage.getByRole("heading", { name: "Getting started" })).toBeVisible({
       timeout: 15000,
     });
     await expect(ambassadorPage.getByLabel("Edition")).toHaveCount(0);
     await expect(ambassadorPage.getByText("Edition", { exact: true })).toHaveCount(0);
-    await expect(ambassadorPage.getByRole("heading", { name: "Create your ambassador code" })).toBeVisible();
-    await expect(ambassadorPage.getByRole("heading", { name: "Share a post or story" })).toBeVisible();
-    await expect(
-      ambassadorPage.getByRole("heading", { name: "Create an original post or story" }),
-    ).toBeVisible();
+    await expect(ambassadorPage.getByText("Create your ambassador code")).toBeVisible();
+    await expect(ambassadorPage.getByText("Share a post or story")).toBeVisible();
+    await expect(ambassadorPage.getByText("Create an original post or story")).toBeVisible();
     await expect(ambassadorPage.getByRole("heading", { name: "Change password" })).toHaveCount(0);
-    await ambassadorPage.getByPlaceholder("MARIA10").fill(code);
-    await ambassadorPage.getByRole("button", { name: "Save code" }).click();
+    await ambassadorPage.getByRole("button", { name: "Set code" }).first().click();
+    const codeDialog = ambassadorPage.getByRole("dialog", { name: "Set your ambassador code" });
+    await codeDialog.getByPlaceholder("MARIA10").fill(code);
+    await codeDialog.getByRole("button", { name: "Save code" }).click();
     await expect(ambassadorPage.getByText(code, { exact: true })).toBeVisible({ timeout: 15000 });
     await expect(ambassadorPage.getByText("0 points", { exact: true })).toBeVisible();
 
-    const shareTask = ambassadorPage.locator("article").filter({
-      has: ambassadorPage.getByRole("heading", { name: "Share a post or story" }),
+    const addActivity = ambassadorPage.locator("section").filter({
+      has: ambassadorPage.getByRole("heading", { name: "Add an activity" }),
     });
-    await shareTask.getByLabel("Screenshot of the share").setInputFiles({
+    await addActivity.getByLabel("Screenshot").setInputFiles({
       name: "share.png",
       mimeType: "image/png",
       buffer: PROOF_PNG,
     });
-    await shareTask.getByPlaceholder("https://").fill(`https://example.com/e2e-${stamp}`);
-    await shareTask.getByRole("button", { name: "Submit for review" }).click();
+    await addActivity.getByPlaceholder("https://").fill(`https://example.com/e2e-${stamp}`);
+    await addActivity.getByRole("button", { name: "Submit for review" }).click();
     await expect(ambassadorPage.getByText("5 points waiting for review", { exact: true })).toBeVisible({
       timeout: 15000,
     });
-    await expect(shareTask.getByText("Waiting for review")).toBeVisible();
+    await expect(
+      ambassadorPage.locator("li").filter({ hasText: "Share a post or story" }).getByText("Waiting", { exact: true }),
+    ).toBeVisible();
     await expect(ambassadorPage.getByText("Share of an official post", { exact: true })).toBeVisible();
 
-    const originalTask = ambassadorPage.locator("article").filter({
-      has: ambassadorPage.getByRole("heading", { name: "Create an original post or story" }),
-    });
-    await originalTask.getByLabel("What did you create?").selectOption("OWN_POST");
-    await originalTask.getByLabel("Screenshot of the original post").setInputFiles({
+    await addActivity.getByLabel("Activity").selectOption("OWN_POST");
+    await addActivity.getByLabel("Screenshot").setInputFiles({
       name: "original.png",
       mimeType: "image/png",
       buffer: Buffer.from(
@@ -125,8 +124,8 @@ test.describe("ambassadors", () => {
         "base64",
       ),
     });
-    await originalTask.getByPlaceholder("https://").fill(`https://example.com/e2e-original-${stamp}`);
-    await originalTask.getByRole("button", { name: "Submit for review" }).click();
+    await addActivity.getByPlaceholder("https://").fill(`https://example.com/e2e-original-${stamp}`);
+    await addActivity.getByRole("button", { name: "Submit for review" }).click();
     await expect(ambassadorPage.getByText("20 points waiting for review", { exact: true })).toBeVisible({
       timeout: 15000,
     });
@@ -143,10 +142,12 @@ test.describe("ambassadors", () => {
     await expect(action.getByRole("button", { name: "Approve" })).toHaveCount(0, { timeout: 15000 });
 
     await ambassadorPage.reload();
-    await expect(ambassadorPage.locator("p.text-3xl")).toHaveText("5 points", {
+    await expect(ambassadorPage.getByText("5 points", { exact: true })).toBeVisible({
       timeout: 15000,
     });
-    await expect(shareTask.getByText("Done")).toBeVisible();
+    await expect(
+      ambassadorPage.locator("li").filter({ hasText: "Share a post or story" }).getByText("Done", { exact: true }),
+    ).toBeVisible();
     await expect(ambassadorPage.getByText("15 points waiting for review", { exact: true })).toBeVisible();
     await expect(ambassadorPage.getByText("5 points waiting for review", { exact: true })).toHaveCount(0);
 
