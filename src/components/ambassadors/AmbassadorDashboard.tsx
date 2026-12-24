@@ -260,29 +260,31 @@ export function AmbassadorDashboard() {
       {approved && (
         <section className="overflow-hidden rounded-[28px] border-2 border-[#ff4fa3] bg-[#141414] text-white shadow-[0_22px_50px_rgba(20,20,20,0.28)]">
           <div className="h-1.5 bg-[linear-gradient(90deg,#ff4fa3,#ffe14a,#2ec4f0)]" />
-          <div className="p-4 sm:p-5">
-            <p className="text-sm font-medium text-[#ffe14a]">{copy.currentScore}</p>
-            <p className="mt-1 text-4xl font-semibold tracking-tight sm:text-6xl">{formatAmbassadorPoints(dashboard.points, lang)}</p>
-            {dashboard.pendingPoints > 0 && (
-              <p className="mt-2 text-sm text-white/85">{copy.waitingReview(formatAmbassadorPoints(dashboard.pendingPoints, lang))}</p>
-            )}
-            <p className="mt-2 text-sm text-white/90">
-              {currentLevelName ? copy.youAre(currentLevelName) : copy.noLevel}
-              {nextLevelName && dashboard.nextLevel
-                ? ` ${copy.pointsTo(formatAmbassadorPoints(dashboard.nextLevel.minPoints - dashboard.points, lang), nextLevelName)}`
-                : ` ${copy.topLevel}`}
-            </p>
-            <div className="mt-4">
+          <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:gap-6 sm:p-5">
+            <div className="min-w-min flex-1">
+              <p className="text-sm font-medium text-[#ffe14a]">{copy.currentScore}</p>
+              <p className="mt-1 whitespace-nowrap text-4xl font-semibold tracking-tight sm:text-6xl">{formatAmbassadorPoints(dashboard.points, lang)}</p>
+              {dashboard.pendingPoints > 0 && (
+                <p className="mt-2 text-sm text-white/85">{copy.waitingReview(formatAmbassadorPoints(dashboard.pendingPoints, lang))}</p>
+              )}
+              <p className="mt-2 text-sm text-white/90">
+                {currentLevelName ? copy.youAre(currentLevelName) : copy.noLevel}
+                {nextLevelName && dashboard.nextLevel
+                  ? ` ${copy.pointsTo(formatAmbassadorPoints(dashboard.nextLevel.minPoints - dashboard.points, lang), nextLevelName)}`
+                  : ` ${copy.topLevel}`}
+              </p>
+            </div>
+            <div className="ml-auto flex max-w-full shrink-0 flex-col items-end">
               {ambassador.code ? (
                 <>
+                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7ee0ff]">{copy.yourCode}</p>
                   <button
                     type="button"
                     aria-label={copied ? copy.copied : `${copy.copy} ${ambassador.code}`}
-                    className="inline-flex h-11 max-w-full items-center gap-2.5 rounded-2xl bg-white/10 px-3 text-left hover:bg-white/[0.14]"
+                    className="inline-flex h-11 max-w-full items-center gap-2 rounded-2xl bg-white/10 px-2.5 text-left hover:bg-white/[0.14]"
                     onClick={() => void copyAmbassadorCode()}
                   >
-                    <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7ee0ff]">{copy.yourCode}</span>
-                    <span className="min-w-0 truncate font-mono text-base font-semibold tracking-[0.14em] text-white">
+                    <span className="min-w-0 truncate font-mono text-sm font-semibold tracking-[0.1em] text-white sm:text-base">
                       {ambassador.code}
                     </span>
                     <span className="inline-flex shrink-0 items-center text-white/80">
@@ -291,14 +293,14 @@ export function AmbassadorDashboard() {
                   </button>
                   <button
                     type="button"
-                    className="mt-1 block text-xs font-medium text-white/55 hover:text-white"
+                    className="mt-1 text-xs font-medium text-white/55 hover:text-white"
                     onClick={() => setCodeDialogOpen(true)}
                   >
                     {copy.changeCode}
                   </button>
                 </>
               ) : (
-                <p className="text-sm text-white/85">{copy.codeLater}</p>
+                <p className="max-w-[9rem] text-right text-sm text-white/85">{copy.codeLater}</p>
               )}
             </div>
           </div>
