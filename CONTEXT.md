@@ -77,7 +77,7 @@ Mapping of a local MP3 file to a **Track** during **SessionAudioUpload**, either
 - Ambassador actions for the current **BingoEdition** are reviewed in the organizer app before points count. Earlier edition scores stay available.
 - A participant credit must match an imported participant on that edition, and each participant can be credited once.
 - Replacing an edition workbook also requires ambassador verification access, because that replace removes participant credits.
-- A rejected ambassador must sign in with the existing password before requesting access again. Changing or resetting an ambassador password ends the earlier ambassador sessions.
+- A rejected ambassador must sign in with the existing password before requesting access again. Resetting an ambassador password ends the earlier ambassador sessions.
 
 ## Bootstrap
 

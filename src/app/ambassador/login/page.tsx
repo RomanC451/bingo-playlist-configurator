@@ -58,7 +58,7 @@ export default function AmbassadorLoginPage() {
         </Button>
       </form>
       <p className="mt-4 text-center text-sm text-zinc-500">
-        Forgot your password? Ask the organizing team to reset it, then change it from your ambassador page. If a signup was not confirmed, sign in to request access again.
+        Forgot your password? Ask the organizing team to reset it. If a signup was not confirmed, sign in to request access again.
       </p>
       <p className="mt-4 text-center text-sm text-zinc-500">
         No account?{" "}
