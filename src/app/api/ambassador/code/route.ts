@@ -32,17 +32,23 @@ export async function POST(request: Request) {
   try {
     const ambassador = await prisma.ambassador.findUnique({
       where: { id: ambassadorId },
-      select: { status: true },
+      select: { status: true, code: true },
     });
     if (!ambassador) return internalError("Sign in as an ambassador.", 401);
     if (ambassador.status !== "APPROVED") {
       return internalError("Your signup still needs to be confirmed.", 403);
     }
+    if (ambassador.code) {
+      return internalError("Your ambassador code is already set.", 409);
+    }
 
-    await prisma.ambassador.update({
-      where: { id: ambassadorId },
+    const updated = await prisma.ambassador.updateMany({
+      where: { id: ambassadorId, code: null },
       data: { code },
     });
+    if (updated.count === 0) {
+      return internalError("Your ambassador code is already set.", 409);
+    }
     return NextResponse.json({ code });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {

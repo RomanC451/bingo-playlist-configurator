@@ -291,13 +291,6 @@ export function AmbassadorDashboard() {
                       {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    className="mt-1 text-xs font-medium text-white/55 hover:text-white"
-                    onClick={() => setCodeDialogOpen(true)}
-                  >
-                    {copy.changeCode}
-                  </button>
                 </>
               ) : (
                 <p className="max-w-[9rem] text-right text-sm text-white/85">{copy.codeLater}</p>
@@ -460,7 +453,6 @@ export function AmbassadorDashboard() {
       {codeDialogOpen && (
       <CodeDialog
         saving={saving}
-        currentCode={ambassador.code}
         onClose={() => setCodeDialogOpen(false)}
         onSave={async (nextCode) => {
           setSaving(true);
@@ -476,7 +468,7 @@ export function AmbassadorDashboard() {
               return translateAmbassadorError(errorMessageFromBody(body, copy.saveCodeFailed), lang);
             }
             setCodeDialogOpen(false);
-            setToast(ambassador.code ? copy.codeUpdated : copy.codeSaved);
+            setToast(copy.codeSaved);
             await load();
             return null;
           } catch {
@@ -820,19 +812,17 @@ function AddActivityDialog({
 
 function CodeDialog({
   saving,
-  currentCode,
   onClose,
   onSave,
 }: {
   saving: boolean;
-  currentCode: string | null;
   onClose: () => void;
   onSave: (code: string) => Promise<string | null>;
 }) {
   const { copy } = useAmbassadorLanguage();
   const titleId = useId();
   const panelRef = useRef<HTMLFormElement>(null);
-  const [code, setCode] = useState(currentCode ?? "");
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useDialogFocus(true, panelRef);
@@ -878,12 +868,9 @@ function CodeDialog({
         }}
       >
         <h2 id={titleId} className="text-lg font-semibold">
-          {currentCode ? copy.changeCodeTitle : copy.setCodeTitle}
+          {copy.setCodeTitle}
         </h2>
-        <p className="mt-2 text-sm text-[#3f3a33]">
-          {copy.codeHelp}
-          {currentCode ? ` ${copy.codeReplace}` : ""}
-        </p>
+        <p className="mt-2 text-sm text-[#3f3a33]">{copy.codeHelp}</p>
         <label className="mt-4 block text-sm font-medium">
           {copy.ambassadorCode} <span className="font-normal text-[#3f3a33]">{copy.required}</span>
           <Input
@@ -901,7 +888,7 @@ function CodeDialog({
             {copy.cancel}
           </Button>
           <Button type="submit" disabled={saving} className="min-h-11 !bg-[#d4146a] !text-white hover:!bg-[#b01058]">
-            {saving ? copy.saving : currentCode ? copy.saveNewCode : copy.saveCode}
+            {saving ? copy.saving : copy.saveCode}
           </Button>
         </div>
       </form>

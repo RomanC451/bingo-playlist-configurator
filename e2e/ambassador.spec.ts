@@ -97,14 +97,7 @@ test.describe("ambassadors", () => {
     await codeDialog.getByRole("button", { name: "Save code" }).click();
     await expect(ambassadorPage.getByText(code, { exact: true })).toBeVisible({ timeout: 15000 });
     await expect(ambassadorPage.getByText("0 points", { exact: true })).toBeVisible();
-
-    const changedCode = `${code}B`;
-    await ambassadorPage.getByRole("button", { name: "Change code" }).click();
-    const changeDialog = ambassadorPage.getByRole("dialog", { name: "Change your ambassador code" });
-    await changeDialog.getByPlaceholder("YOURCODE").fill(changedCode);
-    await changeDialog.getByRole("button", { name: "Save new code" }).click();
-    await expect(ambassadorPage.getByText(changedCode, { exact: true })).toBeVisible({ timeout: 15000 });
-    await expect(ambassadorPage.getByText(code, { exact: true })).toHaveCount(0);
+    await expect(ambassadorPage.getByRole("button", { name: "Change code" })).toHaveCount(0);
 
     await ambassadorPage.getByRole("button", { name: "Add an activity" }).click();
     const addActivity = ambassadorPage.getByRole("dialog", { name: "Add an activity" });
