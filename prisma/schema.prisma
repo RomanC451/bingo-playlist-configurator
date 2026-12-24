@@ -325,6 +325,7 @@ model BingoEdition {
   id               String    @id @default(cuid())
   number           Int       @unique
   name             String
+  eventDate        DateTime? @db.Date
   sourceFileKey    String?
   sourceFileName   String?
   sourceUploadedAt DateTime?

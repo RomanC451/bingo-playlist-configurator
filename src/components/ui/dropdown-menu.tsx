@@ -60,6 +60,12 @@ export function DropdownMenu({
             align === "right" ? "right-0" : "left-0",
           )}
           onMouseDown={(event) => event.preventDefault()}
+          onClick={(event) => {
+            const target = event.target;
+            if (target instanceof Element && target.closest("[role='menuitem']")) {
+              setOpen(false);
+            }
+          }}
         >
           {children}
         </div>

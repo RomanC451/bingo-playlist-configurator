@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseEditionWorkbook } from "./parse-edition.ts";
+import { editionCopy } from "../i18n/editions.ts";
+import { participantWorkbook } from "./participant-export.ts";
+import { buildParticipantDirectory, filterParticipantDirectory, type ParticipantDirectoryRow } from "./participant-directory.ts";
+import { readXlsxWorkbook } from "./read-xlsx.ts";
 import { buildImportSummary } from "./summary.ts";
 
 function crc32(data: Uint8Array): number {
@@ -275,4 +279,309 @@ describe("edition workbook import", () => {
     assert.equal(summary.formRespondents, 4);
     assert.deepEqual(summary.newFormRespondents, ["Burtan Cristina", "Ciobanu Maria"]);
   });
+
+  it("lists each person once and counts the editions they joined", () => {
+    const directory = buildParticipantDirectory([
+      {
+        name: "Ciobanu Maria",
+        phone: "0700000001",
+        email: null,
+        headcount: 3,
+        opAmount: 100,
+        cashAmount: null,
+        paymentStatus: "CASH",
+        gdpr: "NU",
+        newsCote: "NU",
+        whatsapp: "NU",
+        surprise: "NU",
+        editionId: "a",
+        editionNumber: 1,
+        editionName: "Editia 1",
+        editionDate: "2026-01-01",
+      },
+      {
+        name: "  ciobanu   MARIA ",
+        phone: null,
+        email: "maria@example.com",
+        headcount: 2,
+        opAmount: 50,
+        cashAmount: 20,
+        paymentStatus: null,
+        gdpr: "DA",
+        newsCote: null,
+        whatsapp: "DA",
+        surprise: null,
+        editionId: "b",
+        editionNumber: 2,
+        editionName: "Editia 2",
+        editionDate: "2026-06-01",
+      },
+      {
+        name: "Ciobanu Maria",
+        phone: "0700000009",
+        email: null,
+        headcount: 1,
+        opAmount: null,
+        cashAmount: 10,
+        paymentStatus: "Achitat",
+        gdpr: null,
+        newsCote: "DA",
+        whatsapp: null,
+        surprise: "NU",
+        editionId: "b",
+        editionNumber: 2,
+        editionName: "Editia 2",
+        editionDate: "2026-06-01",
+      },
+      {
+        name: "Burtan Cristina",
+        phone: null,
+        email: null,
+        headcount: 4,
+        opAmount: null,
+        cashAmount: null,
+        paymentStatus: "BILET GRATIS",
+        gdpr: "DA",
+        newsCote: null,
+        whatsapp: null,
+        surprise: null,
+        editionId: "a",
+        editionNumber: 1,
+        editionName: "Editia 1",
+        editionDate: null,
+      },
+    ]);
+    assert.deepEqual(directory, [
+      {
+        name: "Burtan Cristina",
+        phone: null,
+        email: null,
+        attendances: 1,
+        totalPaid: "0.00",
+        peopleBrought: 3,
+        lastEditionName: "Editia 1",
+        lastEditionDate: null,
+        paymentStatus: "BILET GRATIS",
+        gdpr: "DA",
+        newsCote: null,
+        whatsapp: null,
+        surprise: null,
+        editions: [{ number: 1, name: "Editia 1", date: null }],
+      },
+      {
+        name: "ciobanu MARIA",
+        phone: "0700000009",
+        email: "maria@example.com",
+        attendances: 2,
+        totalPaid: "180.00",
+        peopleBrought: 4,
+        lastEditionName: "Editia 2",
+        lastEditionDate: "2026-06-01",
+        paymentStatus: "Achitat",
+        gdpr: "DA",
+        newsCote: "DA",
+        whatsapp: "DA",
+        surprise: "NU",
+        editions: [
+          { number: 2, name: "Editia 2", date: "2026-06-01" },
+          { number: 1, name: "Editia 1", date: "2026-01-01" },
+        ],
+      },
+    ]);
+  });
+
+  it("filters the directory by search, edition, payment, and guests", () => {
+    const rows: ParticipantDirectoryRow[] = [
+      {
+        name: "Barbu Ștefan",
+        phone: "0799778808",
+        email: "stefan.barbu@example.com",
+        attendances: 1,
+        totalPaid: "70.00",
+        peopleBrought: 0,
+        lastEditionName: "Editia #3",
+        lastEditionDate: "2026-12-10",
+        paymentStatus: "DA",
+        gdpr: "DA",
+        newsCote: "NU",
+        whatsapp: "INVIT",
+        surprise: "DA",
+        editions: [{ number: 2, name: "Editia #3", date: "2026-12-10" }],
+      },
+      {
+        name: "Ciobanu Maria",
+        phone: "0759755382",
+        email: null,
+        attendances: 2,
+        totalPaid: "180.00",
+        peopleBrought: 3,
+        lastEditionName: "Editia 2",
+        lastEditionDate: null,
+        paymentStatus: "Achitat",
+        gdpr: "DA",
+        newsCote: null,
+        whatsapp: null,
+        surprise: null,
+        editions: [
+          { number: 2, name: "Editia 2", date: null },
+          { number: 1, name: "Editia 1", date: null },
+        ],
+      },
+    ];
+    const base = { query: "", rules: [] };
+
+    assert.deepEqual(
+      filterParticipantDirectory(rows, { ...base, query: "stefan" }).map((row) => row.name),
+      ["Barbu Ștefan"],
+    );
+    assert.deepEqual(
+      filterParticipantDirectory(rows, { ...base, query: "799" }).map((row) => row.name),
+      ["Barbu Ștefan"],
+    );
+    assert.deepEqual(
+      filterParticipantDirectory(rows, { ...base, rules: [{ field: "edition", value: "editia 1" }] }).map(
+        (row) => row.name,
+      ),
+      ["Ciobanu Maria"],
+    );
+    assert.deepEqual(
+      filterParticipantDirectory(rows, { ...base, rules: [{ field: "payment", value: "achitat" }] }).map(
+        (row) => row.name,
+      ),
+      ["Ciobanu Maria"],
+    );
+    assert.deepEqual(
+      filterParticipantDirectory(rows, { ...base, rules: [{ field: "payment", value: "D" }] }).map((row) => row.name),
+      [],
+    );
+    assert.deepEqual(
+      filterParticipantDirectory(rows, { ...base, rules: [{ field: "news", value: "NU" }] }).map((row) => row.name),
+      ["Barbu Ștefan"],
+    );
+    assert.deepEqual(
+      filterParticipantDirectory(rows, { ...base, rules: [{ field: "lastEdition", value: "Editia #3" }] }).map(
+        (row) => row.name,
+      ),
+      ["Barbu Ștefan"],
+    );
+    assert.deepEqual(
+      filterParticipantDirectory(rows, {
+        ...base,
+        rules: [{ field: "peopleBrought", value: "0", comparison: "gt" }],
+      }).map((row) => row.name),
+      ["Ciobanu Maria"],
+    );
+    assert.deepEqual(
+      filterParticipantDirectory(rows, {
+        ...base,
+        rules: [{ field: "peopleBrought", value: "3", comparison: "lt" }],
+      }).map((row) => row.name),
+      ["Barbu Ștefan"],
+    );
+    assert.deepEqual(
+      filterParticipantDirectory(rows, {
+        ...base,
+        rules: [{ field: "totalPaid", value: "70", comparison: "gt" }],
+      }).map((row) => row.name),
+      ["Ciobanu Maria"],
+    );
+    assert.deepEqual(
+      filterParticipantDirectory(rows, {
+        ...base,
+        rules: [
+          { field: "edition", value: "1" },
+          { field: "payment", value: "DA" },
+        ],
+      }).map((row) => row.name),
+      [],
+    );
+    assert.deepEqual(
+      filterParticipantDirectory(rows, {
+        ...base,
+        rules: [
+          { field: "edition", value: "1" },
+          { field: "edition", value: "#3" },
+        ],
+      }).map((row) => row.name),
+      ["Barbu Ștefan", "Ciobanu Maria"],
+    );
+  });
+
+  it("exports every directory field to an Excel workbook", () => {
+    const rows: ParticipantDirectoryRow[] = [
+      {
+        name: "Barbu Ștefan",
+        phone: "0799778808",
+        email: null,
+        attendances: 1,
+        totalPaid: "70.00",
+        peopleBrought: 0,
+        lastEditionName: "Editia #3",
+        lastEditionDate: "2026-12-10",
+        paymentStatus: "DA",
+        gdpr: "DA",
+        newsCote: "NU",
+        whatsapp: null,
+        surprise: "DA",
+        editions: [{ number: 2, name: "Editia #3", date: "2026-12-10" }],
+      },
+      {
+        name: "Ciobanu Maria",
+        phone: "0759755382",
+        email: "maria@example.com",
+        attendances: 2,
+        totalPaid: "180.50",
+        peopleBrought: 3,
+        lastEditionName: "Editia 2",
+        lastEditionDate: null,
+        paymentStatus: null,
+        gdpr: "DA",
+        newsCote: null,
+        whatsapp: "DA",
+        surprise: null,
+        editions: [
+          { number: 2, name: "Editia 2", date: null },
+          { number: 1, name: "Editia 1", date: "2026-01-01" },
+        ],
+      },
+    ];
+    const bytes = participantWorkbook(rows, editionCopy.en);
+    const workbook = readXlsxWorkbook(bytes);
+    const widths = [...new TextDecoder().decode(bytes).matchAll(/<col min="(\d+)" max="\1" width="(\d+)"/g)].map(
+      (match) => Number(match[2]),
+    );
+    assert.equal(widths.length, 14);
+    assert.ok((widths[13] ?? 0) > (widths[3] ?? 0));
+    assert.equal(workbook.length, 1);
+    assert.equal(workbook[0]?.name, "All participants");
+    const header = [...(workbook[0]?.rows[0]?.cells.values() ?? [])].map((cell) => cell.value);
+    assert.deepEqual(header, [
+      "Name",
+      "Phone",
+      "Email",
+      "Attendances",
+      "Total paid (Lei)",
+      "People brought",
+      "Last edition",
+      "Last edition date",
+      "Payment",
+      "GDPR",
+      "News-COTE",
+      "WhatsApp",
+      "Supriza BF",
+      "Editions attended",
+    ]);
+    const barbu = workbook[0]?.rows[1]?.cells;
+    assert.equal(barbu?.get(0)?.value, "Barbu Ștefan");
+    assert.equal(barbu?.get(1)?.value, "0799778808");
+    assert.equal(barbu?.has(2), false);
+    assert.equal(barbu?.get(3)?.value, "1");
+    assert.equal(barbu?.get(4)?.value, "70");
+    assert.equal(barbu?.get(13)?.value, "Editia #3 (2026-12-10)");
+    const ciobanu = workbook[0]?.rows[2]?.cells;
+    assert.equal(ciobanu?.get(2)?.value, "maria@example.com");
+    assert.equal(ciobanu?.get(4)?.value, "180.5");
+    assert.equal(ciobanu?.get(13)?.value, "Editia 2; Editia 1 (2026-01-01)");
+  });
 });
+

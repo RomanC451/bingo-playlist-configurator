@@ -5,6 +5,7 @@ import { editionImportSummary } from "@/lib/editions/edition-summary";
 import { parseEditionWorkbook } from "@/lib/editions/parse-edition";
 import { replaceEditionRows } from "@/lib/editions/replace-edition";
 import { prisma } from "@/lib/db";
+import { buildUploadedAudioKey } from "@/lib/uploaded-audio";
 import { deleteAudioObject, isS3AudioConfigError, putStoredObject } from "@/lib/s3-audio";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -69,7 +70,7 @@ export async function POST(request: Request, context: RouteContext) {
       );
     }
 
-    const fileKey = `editions/${edition.id}/${Date.now()}.xlsx`;
+    const fileKey = buildUploadedAudioKey(edition.id, String(Date.now()), "xlsx");
     await putStoredObject(fileKey, bytes, XLSX_TYPE);
 
     try {
