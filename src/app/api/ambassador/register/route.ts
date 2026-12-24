@@ -28,33 +28,22 @@ export async function POST(request: Request) {
 
   try {
     const existing = await prisma.ambassador.findUnique({ where: { email } });
-    if (existing && existing.status !== "REJECTED") {
+    if (existing?.status === "REJECTED") {
+      return internalError("That email was not confirmed. Sign in to request access again.", 409);
+    }
+    if (existing) {
       return internalError("That email is already registered.", 409);
     }
 
-    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
-    const ambassador = existing
-      ? await prisma.ambassador.update({
-          where: { id: existing.id },
-          data: {
-            name: parsed.data.name,
-            passwordHash,
-            status: "PENDING",
-            reviewNote: null,
-            reviewedAt: null,
-            reviewedByUserId: null,
-          },
-          select: { id: true },
-        })
-      : await prisma.ambassador.create({
-          data: {
-            name: parsed.data.name,
-            email,
-            passwordHash,
-          },
-          select: { id: true },
-        });
-    await setAmbassadorSession(ambassador.id);
+    const ambassador = await prisma.ambassador.create({
+      data: {
+        name: parsed.data.name,
+        email,
+        passwordHash: await bcrypt.hash(parsed.data.password, 12),
+      },
+      select: { id: true, sessionVersion: true },
+    });
+    await setAmbassadorSession(ambassador.id, ambassador.sessionVersion);
     return NextResponse.json({ success: true }, { status: 201 });
   } catch (err) {
     console.error(err);

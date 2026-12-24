@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     const valid = await bcrypt.compare(parsed.data.password, ambassador.passwordHash);
     if (!valid) return internalError("Invalid email or password.", 401);
 
-    await setAmbassadorSession(ambassador.id);
+    await setAmbassadorSession(ambassador.id, ambassador.sessionVersion);
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error(err);

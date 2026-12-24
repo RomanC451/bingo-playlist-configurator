@@ -430,6 +430,7 @@ model Ambassador {
   passwordHash     String
   code             String?          @unique
   status           AmbassadorStatus @default(PENDING)
+  sessionVersion   Int              @default(0)
   reviewNote       String?
   reviewedAt       DateTime?
   reviewedByUserId String?

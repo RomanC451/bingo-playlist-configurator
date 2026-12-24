@@ -40,6 +40,7 @@ export async function POST(request: Request, context: RouteContext) {
         reviewNote: parsed.data.reviewNote || null,
         reviewedAt: new Date(),
         reviewedByUserId: session!.user!.id,
+        sessionVersion: parsed.data.status === "REJECTED" ? { increment: 1 } : undefined,
       },
     });
     return NextResponse.json({ success: true });

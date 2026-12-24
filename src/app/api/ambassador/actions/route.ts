@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { internalError } from "@/lib/api-errors";
+import { proofConflicts } from "@/lib/ambassadors/duplicates";
 import { latestEdition } from "@/lib/ambassadors/queries";
 import { normalizeProofUrl, proofImageFromFile } from "@/lib/ambassadors/proof";
 import { isSocialActionType } from "@/lib/ambassadors/scoring";
@@ -47,35 +48,38 @@ export async function POST(request: Request) {
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     const hash = proofHash(bytes);
-    const duplicate = await prisma.ambassadorAction.findFirst({
-      where: {
-        ambassadorId,
-        editionId: edition.id,
-        status: { not: "REJECTED" },
-        OR: [
-          { proofHash: hash },
-          ...(proofUrl.url ? [{ proofUrl: proofUrl.url }] : []),
-        ],
-      },
-      select: { id: true },
-    });
-    if (duplicate) {
-      return internalError("That screenshot or post link was already submitted.", 409);
-    }
 
-    const action = await prisma.ambassadorAction.create({
-      data: {
-        ambassadorId,
-        editionId: edition.id,
-        type,
-        proofUrl: proofUrl.url,
-        proofImage: Buffer.from(bytes),
-        proofMimeType: file.type,
-        proofHash: hash,
-        note: note || null,
-      },
-      select: { id: true },
+    const action = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Ambassador" WHERE id = ${ambassadorId} FOR UPDATE`;
+      const existing = await tx.ambassadorAction.findMany({
+        where: {
+          ambassadorId,
+          editionId: edition.id,
+          status: { not: "REJECTED" },
+          type: { not: "PARTICIPANT" },
+        },
+        select: { id: true, proofHash: true, proofUrl: true, proofImage: true },
+      });
+      if (proofConflicts({ proofHash: hash, proofUrl: proofUrl.url }, existing)) {
+        return null;
+      }
+
+      return tx.ambassadorAction.create({
+        data: {
+          ambassadorId,
+          editionId: edition.id,
+          type,
+          proofUrl: proofUrl.url,
+          proofImage: Buffer.from(bytes),
+          proofMimeType: file.type,
+          proofHash: hash,
+          note: note || null,
+        },
+        select: { id: true },
+      });
     });
+
+    if (!action) return internalError("That screenshot or post link was already submitted.", 409);
     return NextResponse.json({ id: action.id }, { status: 201 });
   } catch (err) {
     console.error(err);

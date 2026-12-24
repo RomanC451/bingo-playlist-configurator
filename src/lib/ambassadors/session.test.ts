@@ -14,8 +14,11 @@ before(async () => {
 
 describe("ambassador session", () => {
   it("reads a signed session and rejects a tampered one", () => {
-    const value = createAmbassadorSessionValue("amb_1", 1_000);
-    assert.equal(readAmbassadorSessionValue(value, 1_000), "amb_1");
+    const value = createAmbassadorSessionValue("amb_1", 2, 1_000);
+    assert.deepEqual(readAmbassadorSessionValue(value, 1_000), {
+      ambassadorId: "amb_1",
+      sessionVersion: 2,
+    });
     assert.equal(readAmbassadorSessionValue(`${value}x`, 1_000), null);
     assert.equal(readAmbassadorSessionValue(value, Date.now() + 40 * 24 * 60 * 60 * 1000), null);
   });

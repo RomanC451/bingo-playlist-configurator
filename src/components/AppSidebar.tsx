@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Wrench, X } from "lucide-react";
 import { TeamSwitcher } from "@/components/TeamSwitcher";
@@ -228,6 +228,20 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const [canManageAmbassadors, setCanManageAmbassadors] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const response = await fetch("/api/ambassadors/access");
+      if (!response.ok) return;
+      const body = (await response.json()) as { allowed?: boolean };
+      if (!cancelled) setCanManageAmbassadors(Boolean(body.allowed));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const profileActive = pathname.startsWith("/profile");
   const displayName = session?.user?.name ?? session?.user?.email ?? "Profile";
   const avatarLabel = session?.user?.name ?? session?.user?.email ?? "?";
@@ -320,7 +334,7 @@ export function AppSidebar({
         </div>
 
         <nav className={cn("flex-1 space-y-1 py-4", expanded ? "px-3" : "px-2")}>
-          {navItems.map((item) => {
+          {navItems.filter((item) => item.href !== "/ambassadors" || canManageAmbassadors).map((item) => {
             const active = item.isActive(pathname);
             return (
               <Link

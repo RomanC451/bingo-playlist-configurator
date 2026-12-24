@@ -35,7 +35,10 @@ export async function POST(request: Request, context: RouteContext) {
 
     await prisma.ambassador.update({
       where: { id },
-      data: { passwordHash: await bcrypt.hash(parsed.data.password, 12) },
+      data: {
+        passwordHash: await bcrypt.hash(parsed.data.password, 12),
+        sessionVersion: { increment: 1 },
+      },
     });
     return NextResponse.json({ success: true });
   } catch (err) {

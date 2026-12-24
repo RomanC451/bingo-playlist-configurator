@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { internalError } from "@/lib/api-errors";
-import { currentAmbassadorId } from "@/lib/ambassadors/session";
+import { currentAmbassadorId, setAmbassadorSession } from "@/lib/ambassadors/session";
 import { prisma } from "@/lib/db";
 
 const passwordSchema = z.object({
@@ -35,10 +35,15 @@ export async function POST(request: Request) {
     const valid = await bcrypt.compare(parsed.data.currentPassword, ambassador.passwordHash);
     if (!valid) return internalError("Current password is incorrect.", 400);
 
-    await prisma.ambassador.update({
+    const updated = await prisma.ambassador.update({
       where: { id: ambassadorId },
-      data: { passwordHash: await bcrypt.hash(parsed.data.newPassword, 12) },
+      data: {
+        passwordHash: await bcrypt.hash(parsed.data.newPassword, 12),
+        sessionVersion: { increment: 1 },
+      },
+      select: { sessionVersion: true },
     });
+    await setAmbassadorSession(ambassadorId, updated.sessionVersion);
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error(err);

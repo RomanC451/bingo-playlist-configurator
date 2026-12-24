@@ -54,6 +54,8 @@ export function AmbassadorsAdmin() {
   const [ambassadorId, setAmbassadorId] = useState("");
   const [resetPassword, setResetPassword] = useState("");
   const [resetAmbassadorId, setResetAmbassadorId] = useState("");
+  const [codeAmbassadorId, setCodeAmbassadorId] = useState("");
+  const [nextCode, setNextCode] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
 
   async function load(nextEditionId = editionId) {
@@ -338,6 +340,52 @@ export function AmbassadorsAdmin() {
                 </li>
               ))}
             </ul>
+          </section>
+
+          <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <h2 className="font-medium">Correct an ambassador code</h2>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void (async () => {
+                  setBusyId("code");
+                  try {
+                    const response = await fetch(`/api/ambassadors/${codeAmbassadorId}/code`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ code: nextCode }),
+                    });
+                    const body = await readJsonResponse<{ error?: string }>(response);
+                    if (!response.ok) {
+                      setError(errorMessageFromBody(body, "Could not save the code."));
+                      return;
+                    }
+                    setNextCode("");
+                    setError(null);
+                    await load();
+                  } finally {
+                    setBusyId(null);
+                  }
+                })();
+              }}
+              className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
+            >
+              <select
+                value={codeAmbassadorId}
+                onChange={(event) => setCodeAmbassadorId(event.target.value)}
+                required
+                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+              >
+                <option value="">Ambassador</option>
+                {readyAmbassadors.map((ambassador) => (
+                  <option key={ambassador.id} value={ambassador.id}>
+                    {ambassador.name} · {ambassador.code}
+                  </option>
+                ))}
+              </select>
+              <Input value={nextCode} onChange={(event) => setNextCode(event.target.value)} required maxLength={20} placeholder="MARIA10" />
+              <Button type="submit" disabled={busyId === "code"}>Save code</Button>
+            </form>
           </section>
 
           <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">

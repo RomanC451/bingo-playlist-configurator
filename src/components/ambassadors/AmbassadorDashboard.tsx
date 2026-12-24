@@ -191,9 +191,35 @@ export function AmbassadorDashboard() {
         </p>
       )}
       {ambassador.status === "REJECTED" && (
-        <p className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30">
-          Your signup was not confirmed.{ambassador.reviewNote ? ` ${ambassador.reviewNote}` : ""}
-        </p>
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30">
+          <p>Your signup was not confirmed.{ambassador.reviewNote ? ` ${ambassador.reviewNote}` : ""}</p>
+          <Button
+            type="button"
+            className="mt-3"
+            disabled={saving}
+            onClick={() => {
+              void (async () => {
+                setSaving(true);
+                setError(null);
+                try {
+                  const response = await fetch("/api/ambassador/reapply", { method: "POST" });
+                  const body = await readJsonResponse<{ error?: string }>(response);
+                  if (!response.ok) {
+                    setError(errorMessageFromBody(body, "Could not request access again."));
+                    return;
+                  }
+                  await load();
+                } catch {
+                  setError("Could not request access again.");
+                } finally {
+                  setSaving(false);
+                }
+              })();
+            }}
+          >
+            Request access again
+          </Button>
+        </div>
       )}
 
       {ambassador.status === "APPROVED" && !ambassador.code && (

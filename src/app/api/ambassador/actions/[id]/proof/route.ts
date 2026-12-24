@@ -10,6 +10,14 @@ export async function GET(_request: Request, context: RouteContext) {
 
   const { id } = await context.params;
   try {
+    const ambassador = await prisma.ambassador.findUnique({
+      where: { id: ambassadorId },
+      select: { status: true },
+    });
+    if (ambassador?.status !== "APPROVED") {
+      return internalError("Screenshot not found.", 404);
+    }
+
     const action = await prisma.ambassadorAction.findFirst({
       where: { id, ambassadorId },
       select: { proofImage: true, proofMimeType: true },

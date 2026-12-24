@@ -79,13 +79,14 @@ export async function ambassadorDashboard(ambassadorId: string, editionId?: stri
   const edition = editionId
     ? editions.find((item) => item.id === editionId) ?? editions[0] ?? null
     : editions[0] ?? null;
-  const actions = edition
-    ? await prisma.ambassadorAction.findMany({
-        where: { ambassadorId, editionId: edition.id },
-        orderBy: { createdAt: "desc" },
-        select: actionSelect,
-      })
-    : [];
+  const actions =
+    edition && ambassador.status === "APPROVED"
+      ? await prisma.ambassadorAction.findMany({
+          where: { ambassadorId, editionId: edition.id },
+          orderBy: { createdAt: "desc" },
+          select: actionSelect,
+        })
+      : [];
 
   const points = approvedScore(actions);
   return {
