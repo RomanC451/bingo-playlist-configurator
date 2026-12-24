@@ -53,7 +53,7 @@ export function useSimulatedPlaybackProgress<T extends SimulatedPlaybackInput>(
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [enabled, playback?.is_playing, syncKey]);
+  }, [enabled, playback?.is_playing, playback?.progress_ms, syncKey]);
 
   if (!playback) return null;
 

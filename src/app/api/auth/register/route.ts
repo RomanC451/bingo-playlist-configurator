@@ -33,7 +33,7 @@ export async function POST(request: Request) {
 
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
 
-    const user = await prisma.user.create({
+    await prisma.user.create({
       data: {
         name: parsed.data.name,
         email: parsed.data.email,

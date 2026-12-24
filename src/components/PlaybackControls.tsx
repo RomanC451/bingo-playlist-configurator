@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSimulatedPlaybackProgress } from "@/hooks/useSimulatedPlaybackProgress";
 import { useRecordSessionWork } from "@/hooks/useRecordSessionWork";
@@ -146,7 +146,7 @@ export function PlaybackControls({ sessionId, publicShareToken }: PlaybackContro
   const [autoNextOverride, setAutoNextOverride] = useState<boolean | null>(null);
   const autoNext = isPublic || (autoNextOverride ?? storedAutoNext);
 
-  const clips = session?.trackClips ?? [];
+  const clips = useMemo(() => session?.trackClips ?? [], [session?.trackClips]);
   const currentClip = clips[currentIndex];
   const clipPlaybackRef = useRef<ReturnType<typeof useClipPlayback> | null>(null);
 

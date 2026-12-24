@@ -234,8 +234,7 @@ export function GuestReviewContent({ shareToken }: GuestReviewContentProps) {
     void clipPlayback.playClip(currentClip.id, currentClip.startMs, currentClip.endMs);
   }, [
     browsingAfterComplete,
-    clipPlayback.ready,
-    clipPlayback.playClip,
+    clipPlayback,
     complete,
     currentClip,
     hasStarted,
@@ -245,7 +244,7 @@ export function GuestReviewContent({ shareToken }: GuestReviewContentProps) {
     if (!(complete && !browsingAfterComplete)) return;
     autoPlayRequested.current = null;
     void clipPlayback.pause();
-  }, [browsingAfterComplete, clipPlayback.pause, complete]);
+  }, [browsingAfterComplete, clipPlayback, complete]);
 
   const handleClipSeek = useCallback(
     (positionMs: number) => {

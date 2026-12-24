@@ -242,12 +242,11 @@ export function WaveformEditor({
   const [dragging, setDragging] = useState<DragHandle>(null);
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [localPlayback, setLocalPlayback] = useState<PlaybackState | null>(null);
+  const [localPlayback] = useState<PlaybackState | null>(null);
   const usesSharedPlayback = onPlaybackChange != null;
   const hasExternalPlayback = sharedPlayback !== undefined;
   const rawPlayback =
     hasExternalPlayback || usesSharedPlayback ? (sharedPlayback ?? null) : localPlayback;
-  const setPlayback = usesSharedPlayback ? onPlaybackChange : setLocalPlayback;
   const localStartRef = useRef(startMs);
   const localEndRef = useRef(endMs);
   const clipEndPauseRequested = useRef(false);

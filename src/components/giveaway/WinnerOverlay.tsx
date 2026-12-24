@@ -335,7 +335,7 @@ export function WinnerOverlay({
     return () => {
       fire.reset();
     };
-  }, [ready, spinning, winner?.id]);
+  }, [ready, spinning, winner]);
 
   useEffect(() => {
     if (!ready || entries.length < 1) return;

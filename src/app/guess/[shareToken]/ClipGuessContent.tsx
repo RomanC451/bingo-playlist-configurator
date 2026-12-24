@@ -187,7 +187,7 @@ export function ClipGuessContent({ shareToken }: ClipGuessContentProps) {
         replayCount: 0,
       };
     }
-  }, [currentClip?.id]);
+  }, [currentClip]);
 
   const loadState = useCallback(async () => {
     if (!guestId) return;

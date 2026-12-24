@@ -66,12 +66,32 @@ const fileStatusReducer = <TUploadRes, TUploadError>(
     case "update-status":
       return state.map((fileStatus) => {
         if (fileStatus.id !== action.id) return fileStatus;
-        const { id: _id, type: _type, ...rest } = action;
+        const tries = action.status === "pending" ? fileStatus.tries + 1 : fileStatus.tries;
+        if (action.status === "pending") {
+          return {
+            ...fileStatus,
+            status: "pending",
+            result: undefined,
+            error: undefined,
+            tries,
+          };
+        }
+        if (action.status === "error") {
+          return {
+            ...fileStatus,
+            status: "error",
+            error: action.error,
+            result: undefined,
+            tries,
+          };
+        }
         return {
           ...fileStatus,
-          ...rest,
-          tries: action.status === "pending" ? fileStatus.tries + 1 : fileStatus.tries,
-        } as FileStatus<TUploadRes, TUploadError>;
+          status: "success",
+          result: action.result,
+          error: undefined,
+          tries,
+        };
       });
   }
 };

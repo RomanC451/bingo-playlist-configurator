@@ -6,9 +6,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Compass } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useTutorial } from "@/hooks/useTutorial";
-import { useTutorialCompletionRevision } from "@/hooks/useTutorialCompletionRevision";
+import {
+  isServerTutorialCompletion,
+  useTutorialCompleted,
+  useTutorialCompletionKey,
+} from "@/hooks/useTutorialCompletion";
 import { useActiveTeamAdmin } from "@/hooks/useTutorialAccess";
-import { isTutorialCompleted } from "@/lib/tutorial";
 import { getPageTutorialAttention, getTutorialsForPath } from "@/lib/tutorials/page-tutorials";
 import {
   filterAccessibleTutorials,
@@ -40,7 +43,7 @@ export function SidebarTutorialMenu({
   const { navigateAndStartTutorial, activeTutorialId, isTutorialNavigating } =
     useTutorial();
   const isTeamAdmin = useActiveTeamAdmin();
-  const completionRevision = useTutorialCompletionRevision();
+  const completionKey = useTutorialCompletionKey();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -59,8 +62,10 @@ export function SidebarTutorialMenu({
 
   const { shouldPing, sortedCategories } = useMemo(
     () =>
-      getPageTutorialAttention(pathname, categories, isTeamAdmin === true),
-    [categories, completionRevision, isTeamAdmin, pathname],
+      isServerTutorialCompletion(completionKey)
+        ? { shouldPing: false, sortedCategories: categories, pingTutorialId: null }
+        : getPageTutorialAttention(pathname, categories, isTeamAdmin === true),
+    [categories, completionKey, isTeamAdmin, pathname],
   );
 
   const totalTours = categories.reduce(
@@ -213,12 +218,8 @@ function TutorialMenuItem({
   disabled: boolean;
   onStart: () => void;
 }) {
-  const completionRevision = useTutorialCompletionRevision();
+  const completed = useTutorialCompleted(tutorialId);
   const tutorial = getTutorial(tutorialId);
-  const completed = useMemo(
-    () => isTutorialCompleted(tutorialId),
-    [completionRevision, tutorialId],
-  );
   const showPagePing = isOnCurrentPage && !completed;
 
   return (
