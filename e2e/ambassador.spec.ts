@@ -54,18 +54,22 @@ test.describe("ambassadors", () => {
     await expect(ambassadorPage).toHaveURL(/\/ambassador\/login/);
 
     await ambassadorPage.goto("/ambassador/register");
-    await ambassadorPage.getByLabel("Name").fill(name);
+    await expect(ambassadorPage.getByRole("heading", { name: "Devino ambasador" })).toBeVisible();
+    await expect(ambassadorPage.getByRole("button", { name: "Română" })).toHaveCount(0);
+    await expect(ambassadorPage.getByRole("button", { name: "English" })).toHaveCount(0);
+    await ambassadorPage.getByLabel("Nume").fill(name);
     await ambassadorPage.getByLabel("Email").fill(email);
-    await ambassadorPage.getByLabel("Password").fill("testpassword123");
-    await ambassadorPage.getByRole("button", { name: "Request access" }).click();
-    await expect(ambassadorPage.getByRole("heading", { name: `Hello, ${name}` })).toBeVisible({
+    await ambassadorPage.getByLabel("Parolă").fill("testpassword123");
+    await ambassadorPage.getByRole("button", { name: "Cere acces" }).click();
+    await expect(ambassadorPage.getByRole("heading", { name: `Salut, ${name}` })).toBeVisible({
       timeout: 15000,
     });
     await expect(
-      ambassadorPage.getByText("Your signup is waiting for the organizing team to confirm it."),
+      ambassadorPage.getByText("Înscrierea ta așteaptă confirmarea echipei de organizare."),
     ).toBeVisible();
-    await expect(ambassadorPage.getByRole("heading", { name: "Getting started" })).toHaveCount(0);
+    await expect(ambassadorPage.getByRole("heading", { name: "Primii pași" })).toHaveCount(0);
     await expect(ambassadorPage.getByRole("heading", { name: "Change password" })).toHaveCount(0);
+    await expect(ambassadorPage.getByRole("button", { name: "Ieși din cont" })).toBeVisible();
 
     const organizerContext = await browser.newContext();
     const organizerPage = await organizerContext.newPage();
@@ -81,45 +85,48 @@ test.describe("ambassadors", () => {
     await expect(signup).toHaveCount(0, { timeout: 15000 });
 
     await ambassadorPage.reload();
-    await expect(ambassadorPage.getByRole("heading", { name: "Getting started" })).toBeVisible({
+    await expect(ambassadorPage.getByRole("heading", { name: "Primii pași" })).toBeVisible({
       timeout: 15000,
     });
     await expect(ambassadorPage.getByLabel("Edition")).toHaveCount(0);
     await expect(ambassadorPage.getByText("Edition", { exact: true })).toHaveCount(0);
-    await expect(ambassadorPage.getByText("Create your ambassador code")).toBeVisible();
-    await expect(ambassadorPage.getByText("Share a post or story")).toBeVisible();
-    await expect(ambassadorPage.getByText("Create an original post or story")).toBeVisible();
+    await expect(ambassadorPage.getByText("Creează codul de ambasador")).toBeVisible();
+    await expect(ambassadorPage.getByText("Distribuie o postare sau un story")).toBeVisible();
+    await expect(ambassadorPage.getByText("Creează o postare sau un story original")).toBeVisible();
     await expect(ambassadorPage.getByRole("heading", { name: "Change password" })).toHaveCount(0);
     await expect(ambassadorPage.getByRole("link", { name: "Organizer sign in" })).toHaveCount(0);
-    await ambassadorPage.getByRole("button", { name: "Create your ambassador code" }).click();
-    const codeDialog = ambassadorPage.getByRole("dialog", { name: "Set your ambassador code" });
+    await ambassadorPage.getByRole("button", { name: "Creează codul de ambasador" }).click();
+    const codeDialog = ambassadorPage.getByRole("dialog", { name: "Setează codul de ambasador" });
     await codeDialog.getByPlaceholder("YOURCODE").fill(code);
-    await codeDialog.getByRole("button", { name: "Save code" }).click();
+    await codeDialog.getByRole("button", { name: "Salvează codul" }).click();
     await expect(ambassadorPage.getByText(code, { exact: true })).toBeVisible({ timeout: 15000 });
-    await expect(ambassadorPage.getByText("Your points:", { exact: true })).toBeVisible();
+    await expect(ambassadorPage.getByText("Punctele tale:", { exact: true })).toBeVisible();
     await expect(ambassadorPage.locator("p.text-4xl")).toHaveText("0");
     await expect(ambassadorPage.getByRole("button", { name: "Change code" })).toHaveCount(0);
 
-    await ambassadorPage.getByRole("button", { name: "Add an activity" }).click();
-    const addActivity = ambassadorPage.getByRole("dialog", { name: "Add an activity" });
-    await addActivity.getByLabel("Screenshot").setInputFiles({
+    await ambassadorPage.getByRole("button", { name: "Adaugă o activitate" }).click();
+    const addActivity = ambassadorPage.getByRole("dialog", { name: "Adaugă o activitate" });
+    await addActivity.getByLabel("Captură de ecran").setInputFiles({
       name: "share.png",
       mimeType: "image/png",
       buffer: PROOF_PNG,
     });
     await addActivity.getByPlaceholder("https://").fill(`https://example.com/e2e-${stamp}`);
-    await addActivity.getByRole("button", { name: "Submit for review" }).click();
-    await expect(ambassadorPage.getByText("5 points waiting for review", { exact: true })).toBeVisible({
+    await addActivity.getByRole("button", { name: "Trimite spre verificare" }).click();
+    await expect(ambassadorPage.getByText("5 puncte în așteptarea verificării", { exact: true })).toBeVisible({
       timeout: 15000,
     });
     await expect(
-      ambassadorPage.locator("li").filter({ hasText: "Share a post or story" }).getByText("Waiting", { exact: true }),
+      ambassadorPage
+        .locator("li")
+        .filter({ hasText: "Distribuie o postare sau un story" })
+        .getByText("În așteptare", { exact: true }),
     ).toBeVisible();
-    await expect(ambassadorPage.getByText("Share of an official post", { exact: true })).toBeVisible();
+    await expect(ambassadorPage.getByText("Distribuire a unei postări oficiale", { exact: true })).toBeVisible();
 
-    await ambassadorPage.getByRole("button", { name: "Add an activity" }).click();
-    await addActivity.getByLabel("Activity").selectOption("OWN_POST");
-    await addActivity.getByLabel("Screenshot").setInputFiles({
+    await ambassadorPage.getByRole("button", { name: "Adaugă o activitate" }).click();
+    await addActivity.getByLabel("Activitate").selectOption("OWN_POST");
+    await addActivity.getByLabel("Captură de ecran").setInputFiles({
       name: "original.png",
       mimeType: "image/png",
       buffer: Buffer.from(
@@ -128,11 +135,11 @@ test.describe("ambassadors", () => {
       ),
     });
     await addActivity.getByPlaceholder("https://").fill(`https://example.com/e2e-original-${stamp}`);
-    await addActivity.getByRole("button", { name: "Submit for review" }).click();
-    await expect(ambassadorPage.getByText("20 points waiting for review", { exact: true })).toBeVisible({
+    await addActivity.getByRole("button", { name: "Trimite spre verificare" }).click();
+    await expect(ambassadorPage.getByText("20 puncte în așteptarea verificării", { exact: true })).toBeVisible({
       timeout: 15000,
     });
-    await expect(ambassadorPage.getByText("Own post about the event", { exact: true })).toBeVisible();
+    await expect(ambassadorPage.getByText("Postare proprie despre eveniment", { exact: true })).toBeVisible();
 
     await organizerPage.reload();
     const action = organizerPage.locator("li").filter({ hasText: name }).filter({
@@ -149,62 +156,67 @@ test.describe("ambassadors", () => {
       timeout: 15000,
     });
     await expect(
-      ambassadorPage.locator("li").filter({ hasText: "Share a post or story" }).getByText("Done", { exact: true }),
+      ambassadorPage
+        .locator("li")
+        .filter({ hasText: "Distribuie o postare sau un story" })
+        .getByText("Gata", { exact: true }),
     ).toBeVisible();
-    await expect(ambassadorPage.getByText("15 points waiting for review", { exact: true })).toBeVisible();
-    await expect(ambassadorPage.getByText("5 points waiting for review", { exact: true })).toHaveCount(0);
+    await expect(ambassadorPage.getByText("15 puncte în așteptarea verificării", { exact: true })).toBeVisible();
+    await expect(ambassadorPage.getByText("5 puncte în așteptarea verificării", { exact: true })).toHaveCount(0);
 
-    await ambassadorPage.getByRole("button", { name: "Română" }).click();
     await expect(ambassadorPage.getByRole("heading", { name: `Salut, ${name}` })).toBeVisible();
     await expect(ambassadorPage.getByRole("heading", { name: "Primii pași" })).toBeVisible();
     await expect(ambassadorPage.getByText("Punctele tale:", { exact: true })).toBeVisible();
     await expect(ambassadorPage.locator("p.text-4xl")).toHaveText("5");
-    await expect
-      .poll(async () => (await ambassadorContext.cookies()).find((cookie) => cookie.name === "app-locale")?.value)
-      .toBe("ro");
+    await expect(ambassadorPage.getByRole("button", { name: "Română" })).toHaveCount(0);
+    await expect(ambassadorPage.getByRole("button", { name: "English" })).toHaveCount(0);
     expect((await ambassadorContext.cookies()).some((cookie) => cookie.name === "ambassador-lang")).toBe(false);
-    await ambassadorPage.getByRole("button", { name: "English" }).click();
-    await expect(ambassadorPage.getByRole("heading", { name: `Hello, ${name}` })).toBeVisible();
-    await expect
-      .poll(async () => (await ambassadorContext.cookies()).find((cookie) => cookie.name === "app-locale")?.value)
-      .toBe("en");
 
-    await ambassadorPage.getByRole("button", { name: "Sign out" }).click();
+    await ambassadorPage.getByRole("button", { name: "Ieși din cont" }).click();
     await expect(ambassadorPage).toHaveURL(/\/ambassador\/login/, { timeout: 15000 });
+    await expect(ambassadorPage.getByRole("heading", { name: "Autentificare ambasador" })).toBeVisible();
+    await expect(ambassadorPage.getByRole("button", { name: "Ieși din cont" })).toHaveCount(0);
 
     await ambassadorContext.close();
     await organizerContext.close();
   });
 
-  test("remembers the language choice across ambassador pages and the organizer app", async ({
+  test("keeps ambassador pages in Romanian without changing the organizer language", async ({
     page,
   }) => {
     await page.goto("/ambassador/login");
-    await expect(page.getByRole("heading", { name: "Ambassador sign in" })).toBeVisible();
-    await page.getByRole("button", { name: "Română" }).click();
     await expect(page.getByRole("heading", { name: "Autentificare ambasador" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Română" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "English" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Ieși din cont" })).toHaveCount(0);
 
     await signInOrganizer(page);
+    await page.goto("/editions");
+    await expect(page.getByRole("heading", { name: "Editions" })).toBeVisible({ timeout: 15000 });
+    await page.getByRole("button", { name: "Română" }).click();
+    await expect(page.getByRole("heading", { name: "Ediții" })).toBeVisible();
+
+    await page.goto("/ambassador/login");
+    await expect(page.getByRole("heading", { name: "Autentificare ambasador" })).toBeVisible();
+
     await page.goto("/editions");
     await expect(page.getByRole("heading", { name: "Ediții" })).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: "English" }).click();
     await expect(page.getByRole("heading", { name: "Editions" })).toBeVisible();
 
     await page.goto("/ambassador/login");
-    await expect(page.getByRole("heading", { name: "Ambassador sign in" })).toBeVisible();
-    await page.getByRole("button", { name: "Română" }).click();
     await expect(page.getByRole("heading", { name: "Autentificare ambasador" })).toBeVisible();
 
     await page.goto("/editions");
-    await expect(page.getByRole("heading", { name: "Ediții" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("heading", { name: "Editions" })).toBeVisible({ timeout: 15000 });
   });
 
   test("rejects a bad ambassador password and keeps organizer pages closed", async ({ page }) => {
     await page.goto("/ambassador/login");
     await page.getByLabel("Email").fill("missing-ambassador@test.local");
-    await page.getByLabel("Password").fill("wrongpassword");
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByText("Invalid email or password.")).toBeVisible({
+    await page.getByLabel("Parolă").fill("wrongpassword");
+    await page.getByRole("button", { name: "Intră în cont" }).click();
+    await expect(page.getByText("Email sau parolă greșită.")).toBeVisible({
       timeout: 15000,
     });
 

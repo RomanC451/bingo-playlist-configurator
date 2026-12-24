@@ -101,12 +101,6 @@ export function AmbassadorDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function signOut() {
-    await fetch("/api/ambassador/logout", { method: "POST" });
-    router.push("/ambassador/login");
-    router.refresh();
-  }
-
   function openActivity(type: SocialActionType) {
     setActivityType(type);
     setActivityDialogOpen(true);
@@ -157,15 +151,8 @@ export function AmbassadorDashboard() {
           className="mx-auto h-10 w-auto max-w-full object-contain sm:mx-0 sm:h-12"
           priority
         />
-        <div className="mt-2 flex items-center justify-between gap-3 sm:mt-0 sm:min-w-0 sm:flex-1">
-          <h1 className="min-w-0 text-lg font-semibold tracking-tight sm:text-2xl">{copy.hello(ambassador.name)}</h1>
-          <button
-            type="button"
-            className="min-h-11 shrink-0 text-sm font-medium text-[#3f3a33] underline-offset-4 hover:underline"
-            onClick={() => void signOut()}
-          >
-            {copy.signOut}
-          </button>
+        <div className="mt-2 sm:mt-0 sm:min-w-0 sm:flex-1">
+          <h1 className="min-w-0 text-lg font-semibold tracking-tight text-[#1d5fd0] sm:text-2xl">{copy.hello(ambassador.name)}</h1>
         </div>
       </div>
 
