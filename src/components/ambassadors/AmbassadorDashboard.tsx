@@ -278,11 +278,11 @@ export function AmbassadorDashboard() {
                   <button
                     type="button"
                     aria-label={copied ? copy.copied : `${copy.copy} ${ambassador.code}`}
-                    className="flex h-11 w-full max-w-md items-center gap-3 rounded-2xl bg-white/10 px-3 text-left hover:bg-white/[0.14]"
+                    className="inline-flex h-11 max-w-full items-center gap-2.5 rounded-2xl bg-white/10 px-3 text-left hover:bg-white/[0.14]"
                     onClick={() => void copyAmbassadorCode()}
                   >
                     <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7ee0ff]">{copy.yourCode}</span>
-                    <span className="min-w-0 flex-1 truncate font-mono text-base font-semibold tracking-[0.14em] text-white">
+                    <span className="min-w-0 truncate font-mono text-base font-semibold tracking-[0.14em] text-white">
                       {ambassador.code}
                     </span>
                     <span className="inline-flex shrink-0 items-center text-white/80">
@@ -291,7 +291,7 @@ export function AmbassadorDashboard() {
                   </button>
                   <button
                     type="button"
-                    className="mt-1 text-xs font-medium text-white/55 hover:text-white"
+                    className="mt-1 block text-xs font-medium text-white/55 hover:text-white"
                     onClick={() => setCodeDialogOpen(true)}
                   >
                     {copy.changeCode}
