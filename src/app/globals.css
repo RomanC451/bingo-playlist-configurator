@@ -112,3 +112,22 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+.ambassador-shell {
+  color-scheme: light;
+  --background: #fffaf1;
+  --foreground: #1c1914;
+  --primary: #d4146a;
+  --primary-foreground: #ffffff;
+  --secondary: #f3ead8;
+  --secondary-foreground: #1c1914;
+  --muted: #f3ead8;
+  --muted-foreground: #3f3a33;
+  --border: #d9cbb6;
+  --input: #d9cbb6;
+  --ring: #d4146a;
+  --card: #fffaf1;
+  --card-foreground: #1c1914;
+  --popover: #fffaf1;
+  --popover-foreground: #1c1914;
+}

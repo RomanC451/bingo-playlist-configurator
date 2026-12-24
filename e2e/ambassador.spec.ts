@@ -93,7 +93,7 @@ test.describe("ambassadors", () => {
     await expect(ambassadorPage.getByRole("link", { name: "Organizer sign in" })).toHaveCount(0);
     await ambassadorPage.getByRole("button", { name: "Set code" }).first().click();
     const codeDialog = ambassadorPage.getByRole("dialog", { name: "Set your ambassador code" });
-    await codeDialog.getByPlaceholder("MARIA10").fill(code);
+    await codeDialog.getByPlaceholder("YOURCODE").fill(code);
     await codeDialog.getByRole("button", { name: "Save code" }).click();
     await expect(ambassadorPage.getByText(code, { exact: true })).toBeVisible({ timeout: 15000 });
     await expect(ambassadorPage.getByText("0 points", { exact: true })).toBeVisible();
@@ -101,7 +101,7 @@ test.describe("ambassadors", () => {
     const changedCode = `${code}B`;
     await ambassadorPage.getByRole("button", { name: "Change code" }).click();
     const changeDialog = ambassadorPage.getByRole("dialog", { name: "Change your ambassador code" });
-    await changeDialog.getByPlaceholder("MARIA10").fill(changedCode);
+    await changeDialog.getByPlaceholder("YOURCODE").fill(changedCode);
     await changeDialog.getByRole("button", { name: "Save new code" }).click();
     await expect(ambassadorPage.getByText(changedCode, { exact: true })).toBeVisible({ timeout: 15000 });
     await expect(ambassadorPage.getByText(code, { exact: true })).toHaveCount(0);

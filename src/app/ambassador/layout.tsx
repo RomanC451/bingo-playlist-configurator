@@ -5,7 +5,7 @@ import bingoLogo from "../../../public/bingo.png";
 export default function AmbassadorLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className="flex min-h-dvh flex-1 flex-col text-[#1c1914]"
+      className="ambassador-shell flex min-h-dvh flex-1 flex-col text-[#1c1914]"
       style={{
         backgroundColor: "#f6efe2",
         backgroundImage:
@@ -14,9 +14,9 @@ export default function AmbassadorLayout({ children }: { children: React.ReactNo
       }}
     >
       <header className="bg-[#111111] text-white">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
           <Link href="/ambassador" className="flex items-center gap-3">
-            <span className="relative block h-14 w-32 overflow-hidden sm:h-16 sm:w-36">
+            <span className="relative block h-11 w-24 overflow-hidden sm:h-16 sm:w-36">
               <Image
                 src={bingoLogo}
                 alt="Bingo Muzical"
@@ -32,7 +32,7 @@ export default function AmbassadorLayout({ children }: { children: React.ReactNo
           </Link>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-3 sm:py-5">{children}</main>
     </div>
   );
 }

@@ -41,7 +41,7 @@ export default function AmbassadorRegisterPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-2xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-950">
+    <div className="mx-auto max-w-md rounded-2xl border border-[#e4d8c4] bg-[#fffaf1] p-8">
       <h1 className="text-2xl font-semibold">Become an ambassador</h1>
       <p className="mt-2 text-sm text-zinc-500">
         The organizing team confirms each signup before actions can be added.
@@ -66,7 +66,7 @@ export default function AmbassadorRegisterPage() {
       </form>
       <p className="mt-6 text-center text-sm text-zinc-500">
         Already registered?{" "}
-        <Link href="/ambassador/login" className="font-medium text-emerald-700 dark:text-emerald-400">
+        <Link href="/ambassador/login" className="font-medium text-[#d4146a]">
           Sign in
         </Link>
       </p>
