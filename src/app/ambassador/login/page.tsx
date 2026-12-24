@@ -40,7 +40,7 @@ export default function AmbassadorLoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-2xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-950">
+    <div className="mx-auto max-w-md rounded-2xl border border-[#e4d8c4] bg-[#fffaf1] p-8">
       <h1 className="text-2xl font-semibold">Ambassador sign in</h1>
       <p className="mt-2 text-sm text-zinc-500">Log the actions you do for the event and follow your score.</p>
       <form onSubmit={(event) => void onSubmit(event)} className="mt-6 space-y-4">
@@ -58,11 +58,11 @@ export default function AmbassadorLoginPage() {
         </Button>
       </form>
       <p className="mt-4 text-center text-sm text-zinc-500">
-        Forgot your password? Ask the organizing team to reset it, then change it from your ambassador page. If a signup was not confirmed, sign in to request access again.
+        Forgot your password? Ask the organizing team to reset it. If a signup was not confirmed, sign in to request access again.
       </p>
       <p className="mt-4 text-center text-sm text-zinc-500">
         No account?{" "}
-        <Link href="/ambassador/register" className="font-medium text-emerald-700 dark:text-emerald-400">
+        <Link href="/ambassador/register" className="font-medium text-[#d4146a]">
           Request access
         </Link>
       </p>

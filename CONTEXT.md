@@ -74,10 +74,10 @@ Mapping of a local MP3 file to a **Track** during **SessionAudioUpload**, either
 - Team join is admin-only: add member by email (no accept flow).
 - **Ambassador** accounts are separate from team users. An ambassador session cannot open the organizer app, and a team session cannot open the ambassador pages.
 - Ambassador verification is limited to owners and admins of the first team. Set `AMBASSADOR_ORGANIZER_EMAILS` to allow only those accounts instead. Creating another team does not grant verification access.
-- Ambassador actions for the current **BingoEdition** are reviewed in the organizer app before points count. Earlier edition scores stay available.
+- Ambassador actions are reviewed in the organizer app before points count. An ambassador score includes every approved action, and the ambassador pages do not show editions.
 - A participant credit must match an imported participant on that edition, and each participant can be credited once.
 - Replacing an edition workbook also requires ambassador verification access, because that replace removes participant credits.
-- A rejected ambassador must sign in with the existing password before requesting access again. Changing or resetting an ambassador password ends the earlier ambassador sessions.
+- A rejected ambassador must sign in with the existing password before requesting access again. Resetting an ambassador password ends the earlier ambassador sessions.
 
 ## Bootstrap
 

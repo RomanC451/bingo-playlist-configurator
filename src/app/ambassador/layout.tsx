@@ -1,19 +1,38 @@
+import Image from "next/image";
 import Link from "next/link";
+import bingoLogo from "../../../public/bingo.png";
 
 export default function AmbassadorLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-full bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
-          <Link href="/ambassador" className="font-semibold text-emerald-700 dark:text-emerald-400">
-            Bingo ambassadors
-          </Link>
-          <Link href="/login" className="text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">
-            Organizer sign in
+    <div
+      className="ambassador-shell flex min-h-dvh flex-1 flex-col text-[#1c1914]"
+      style={{
+        backgroundColor: "#f6efe2",
+        backgroundImage:
+          "radial-gradient(circle at 12% 8%, rgba(255, 79, 163, 0.16), transparent 28%), radial-gradient(circle at 92% 0%, rgba(46, 196, 240, 0.18), transparent 26%), radial-gradient(circle at 80% 100%, rgba(255, 225, 74, 0.22), transparent 30%)",
+        fontFamily: "var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif",
+      }}
+    >
+      <header className="bg-[#111111] text-white">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
+          <Link href="/ambassador" className="flex items-center gap-3">
+            <span className="relative block h-11 w-24 overflow-hidden sm:h-16 sm:w-36">
+              <Image
+                src={bingoLogo}
+                alt="Bingo Muzical"
+                fill
+                className="scale-[1.45] object-contain object-center"
+                priority
+                sizes="144px"
+              />
+            </span>
+            <span className="text-sm font-semibold tracking-[0.14em] uppercase text-[#ffe14a]">
+              Ambassadors
+            </span>
           </Link>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl px-4 py-8">{children}</main>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-3 sm:py-5">{children}</main>
     </div>
   );
 }

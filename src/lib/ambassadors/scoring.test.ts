@@ -8,6 +8,7 @@ import {
   normalizeAmbassadorCode,
   pendingScore,
   pointsForAction,
+  socialTaskState,
 } from "./scoring.ts";
 
 describe("ambassador scoring", () => {
@@ -49,6 +50,34 @@ describe("ambassador scoring", () => {
     assert.equal(ambassadorLevel(300)?.name, "Ambasador");
     assert.equal(nextAmbassadorLevel(50)?.name, "Promotor");
     assert.equal(nextAmbassadorLevel(300), null);
+  });
+
+  it("marks starter share and original tasks from the submitted actions", () => {
+    assert.equal(socialTaskState([], ["SHARE_POST", "REPOST_STORY"]), "todo");
+    assert.equal(
+      socialTaskState([{ type: "SHARE_POST", status: "PENDING" }], ["SHARE_POST", "REPOST_STORY"]),
+      "waiting",
+    );
+    assert.equal(
+      socialTaskState(
+        [
+          { type: "REPOST_STORY", status: "REJECTED" },
+          { type: "OWN_POST", status: "APPROVED" },
+        ],
+        ["SHARE_POST", "REPOST_STORY"],
+      ),
+      "rejected",
+    );
+    assert.equal(
+      socialTaskState(
+        [
+          { type: "OWN_STORY", status: "PENDING" },
+          { type: "OWN_POST", status: "APPROVED" },
+        ],
+        ["OWN_POST", "OWN_STORY"],
+      ),
+      "done",
+    );
   });
 
   it("normalizes and checks ambassador codes", () => {

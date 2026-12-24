@@ -19,6 +19,22 @@ export const SOCIAL_ACTION_TYPES = [
 
 export type SocialActionType = (typeof SOCIAL_ACTION_TYPES)[number];
 
+export const SHARE_TASK_TYPES = ["SHARE_POST", "REPOST_STORY"] as const;
+export const ORIGINAL_TASK_TYPES = ["OWN_POST", "OWN_STORY"] as const;
+
+export type StarterTaskState = "todo" | "waiting" | "done" | "rejected";
+
+export function socialTaskState(
+  actions: { type: string; status: string }[],
+  types: readonly string[],
+): StarterTaskState {
+  const matching = actions.filter((action) => types.includes(action.type));
+  if (matching.some((action) => action.status === "APPROVED")) return "done";
+  if (matching.some((action) => action.status === "PENDING")) return "waiting";
+  if (matching.some((action) => action.status === "REJECTED")) return "rejected";
+  return "todo";
+}
+
 export const AMBASSADOR_POINTS: Record<AmbassadorActionType, number> = {
   SHARE_POST: 5,
   REPOST_STORY: 5,
