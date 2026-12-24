@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     }
 
     const edition = await latestEdition();
-    if (!edition) return internalError("No edition is open yet.", 409);
+    if (!edition) return internalError("Actions cannot be submitted yet.", 409);
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     const hash = proofHash(bytes);
@@ -54,7 +54,6 @@ export async function POST(request: Request) {
       const existing = await tx.ambassadorAction.findMany({
         where: {
           ambassadorId,
-          editionId: edition.id,
           status: { not: "REJECTED" },
           type: { not: "PARTICIPANT" },
         },

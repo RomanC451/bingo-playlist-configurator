@@ -23,9 +23,6 @@ type Dashboard = {
     status: "PENDING" | "APPROVED" | "REJECTED";
     reviewNote: string | null;
   };
-  editions: { id: string; number: number; name: string }[];
-  edition: { id: string; number: number; name: string } | null;
-  currentEditionId: string | null;
   points: number;
   pendingPoints: number;
   level: { name: string; rewards: string[] } | null;
@@ -58,11 +55,9 @@ export function AmbassadorDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [saving, setSaving] = useState(false);
-  const [editionId, setEditionId] = useState("");
 
-  async function load(nextEditionId = editionId) {
-    const query = nextEditionId ? `?editionId=${encodeURIComponent(nextEditionId)}` : "";
-    const response = await fetch(`/api/ambassador/me${query}`);
+  async function load() {
+    const response = await fetch("/api/ambassador/me");
     if (response.status === 401) {
       router.push("/ambassador/login");
       return;
@@ -73,7 +68,6 @@ export function AmbassadorDashboard() {
       return;
     }
     setDashboard(body);
-    setEditionId(body.edition?.id ?? "");
     setError(null);
   }
 
@@ -119,7 +113,6 @@ export function AmbassadorDashboard() {
   }
 
   const { ambassador } = dashboard;
-  const currentEdition = dashboard.edition?.id === dashboard.currentEditionId;
   const shareState = socialTaskState(dashboard.actions, SHARE_TASK_TYPES);
   const originalState = socialTaskState(dashboard.actions, ORIGINAL_TASK_TYPES);
   const tasksOpen = ambassador.status === "APPROVED";
@@ -129,37 +122,11 @@ export function AmbassadorDashboard() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Hello, {ambassador.name}</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            {dashboard.edition
-              ? `Edition ${dashboard.edition.number} · ${dashboard.edition.name}`
-              : "No edition is open yet."}
-          </p>
         </div>
         <Button type="button" variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => void signOut()}>
           Sign out
         </Button>
       </div>
-
-      {dashboard.editions.length > 1 && (
-        <label className="block max-w-sm text-sm font-medium">
-          Edition
-          <select
-            value={editionId}
-            onChange={(event) => {
-              const next = event.target.value;
-              setEditionId(next);
-              void load(next);
-            }}
-            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950"
-          >
-            {dashboard.editions.map((edition) => (
-              <option key={edition.id} value={edition.id}>
-                Edition {edition.number} · {edition.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
 
       {ambassador.status === "PENDING" && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-900 dark:bg-amber-950/30">
@@ -267,7 +234,6 @@ export function AmbassadorDashboard() {
             screenshotLabel="Screenshot of the share"
             locked={!ambassador.code}
             lockedReason="Create your ambassador code first."
-            canSubmit={currentEdition && Boolean(dashboard.edition)}
             saving={saving}
             setSaving={setSaving}
             setError={setError}
@@ -283,16 +249,11 @@ export function AmbassadorDashboard() {
             screenshotLabel="Screenshot of the original post"
             locked={!ambassador.code}
             lockedReason="Create your ambassador code first."
-            canSubmit={currentEdition && Boolean(dashboard.edition)}
             saving={saving}
             setSaving={setSaving}
             setError={setError}
             onSubmitted={load}
           />
-
-          {!currentEdition && (
-            <p className="text-sm text-zinc-500">New tasks are added to the current edition.</p>
-          )}
         </section>
       )}
 
@@ -305,7 +266,6 @@ export function AmbassadorDashboard() {
           choiceLabel="Activity"
           screenshotLabel="Screenshot of the reel"
           locked={false}
-          canSubmit={currentEdition && Boolean(dashboard.edition)}
           saving={saving}
           setSaving={setSaving}
           setError={setError}
@@ -366,7 +326,6 @@ function SocialTask({
   screenshotLabel,
   locked,
   lockedReason,
-  canSubmit,
   saving,
   setSaving,
   setError,
@@ -380,7 +339,6 @@ function SocialTask({
   screenshotLabel: string;
   locked: boolean;
   lockedReason?: string;
-  canSubmit: boolean;
   saving: boolean;
   setSaving: (value: boolean) => void;
   setError: (value: string | null) => void;
@@ -392,7 +350,7 @@ function SocialTask({
   const [proof, setProof] = useState<File | null>(null);
   const [proofInputKey, setProofInputKey] = useState(0);
   const [addingAnother, setAddingAnother] = useState(false);
-  const showForm = !locked && canSubmit && (state === "todo" || state === "rejected" || addingAnother);
+  const showForm = !locked && (state === "todo" || state === "rejected" || addingAnother);
 
   async function submitAction(event: React.FormEvent) {
     event.preventDefault();
@@ -439,11 +397,7 @@ function SocialTask({
 
       {locked && <p className="mt-3 text-sm text-zinc-500">{lockedReason}</p>}
 
-      {!locked && !canSubmit && (
-        <p className="mt-3 text-sm text-zinc-500">New tasks are added to the current edition.</p>
-      )}
-
-      {!locked && canSubmit && !showForm && (
+      {!locked && !showForm && (
         <Button type="button" variant="outline" className="mt-4" onClick={() => setAddingAnother(true)}>
           Add another
         </Button>

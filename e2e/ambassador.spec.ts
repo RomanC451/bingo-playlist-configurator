@@ -84,6 +84,8 @@ test.describe("ambassadors", () => {
     await expect(ambassadorPage.getByRole("heading", { name: "New account tasks" })).toBeVisible({
       timeout: 15000,
     });
+    await expect(ambassadorPage.getByLabel("Edition")).toHaveCount(0);
+    await expect(ambassadorPage.getByText("Edition", { exact: true })).toHaveCount(0);
     await expect(ambassadorPage.getByRole("heading", { name: "Create your ambassador code" })).toBeVisible();
     await expect(ambassadorPage.getByRole("heading", { name: "Share a post or story" })).toBeVisible();
     await expect(
