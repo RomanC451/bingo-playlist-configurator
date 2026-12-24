@@ -262,8 +262,8 @@ export function AmbassadorDashboard() {
           <div className="h-1.5 bg-[linear-gradient(90deg,#ff4fa3,#ffe14a,#2ec4f0)]" />
           <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:gap-6 sm:p-5">
             <div className="min-w-min flex-1">
-              <p className="text-sm font-medium text-[#ffe14a]">{copy.currentScore}</p>
-              <p className="mt-1 whitespace-nowrap text-4xl font-semibold tracking-tight sm:text-6xl">{formatAmbassadorPoints(dashboard.points, lang)}</p>
+              <p className="text-base font-medium text-[#ffe14a] sm:text-lg">{copy.currentScore}</p>
+              <p className="mt-1 whitespace-nowrap text-4xl font-semibold tracking-tight sm:text-6xl">{dashboard.points}</p>
               {dashboard.pendingPoints > 0 && (
                 <p className="mt-2 text-sm text-white/85">{copy.waitingReview(formatAmbassadorPoints(dashboard.pendingPoints, lang))}</p>
               )}
