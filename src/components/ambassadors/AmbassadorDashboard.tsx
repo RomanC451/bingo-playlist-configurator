@@ -294,7 +294,7 @@ export function AmbassadorDashboard() {
             <div className="relative">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-[16.666%] top-[7px] h-1 -translate-y-1/2 rounded-full bg-white/15"
+                className="pointer-events-none absolute left-0 right-[16.666%] top-[7px] h-1 -translate-y-1/2 rounded-full bg-white/15"
               >
                 <div className="h-full rounded-full bg-[#ff4fa3]" style={{ width: `${levelLineFill(dashboard.points)}%` }} />
               </div>
@@ -510,15 +510,22 @@ function wasResubmitted(
 function levelLineFill(points: number) {
   const stops = LEVEL_STOPS.map((level) => level.minPoints);
   const last = stops[stops.length - 1];
-  if (points <= stops[0]) return 0;
+  if (points <= 0) return 0;
   if (points >= last) return 100;
-  const segments = stops.length - 1;
+
+  // The track starts before the first checkpoint. That lead-in is half as long
+  // as each gap between checkpoints, because the checkpoints sit at column centers.
+  const lead = 0.5;
+  const units = lead + (stops.length - 1);
+  if (points < stops[0]) {
+    return Math.round((points / stops[0]) * (lead / units) * 100);
+  }
   for (let index = 1; index < stops.length; index += 1) {
     const from = stops[index - 1];
     const to = stops[index];
     if (points <= to) {
       const segment = (points - from) / (to - from);
-      return Math.round(((index - 1 + segment) / segments) * 100);
+      return Math.round(((lead + index - 1 + segment) / units) * 100);
     }
   }
   return 100;
