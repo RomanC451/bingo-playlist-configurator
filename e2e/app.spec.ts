@@ -50,6 +50,21 @@ test.describe("signed-in app", () => {
 
     await page.goto("/tools");
     await expect(page.getByRole("heading", { name: "Tools" })).toBeVisible();
+
+    await page.goto("/tools/cheat-sheet");
+    await expect(page.getByRole("heading", { name: "Cheat sheet" })).toBeVisible();
+
+    await page.goto("/tools/giveaway");
+    await expect(page.getByRole("heading", { name: "Giveaway" })).toBeVisible();
+
+    const membership = await prisma.teamMember.findFirstOrThrow({
+      where: { user: { email: E2E_USER.email } },
+      select: { teamId: true, team: { select: { name: true } } },
+    });
+    await page.goto(`/teams/${membership.teamId}/settings`);
+    await expect(page.getByRole("heading", { name: membership.team.name })).toBeVisible({
+      timeout: 15000,
+    });
   });
 
   test("creates an edition and opens a seeded session", async ({ page }) => {
@@ -80,5 +95,26 @@ test.describe("signed-in app", () => {
     await expect(page.getByRole("heading", { name: "Review clips" })).toBeVisible({
       timeout: 15000,
     });
+
+    await page.goto(`/sessions/${session.id}/guess-analytics`);
+    await expect(page.getByRole("heading", { name: "ClipGuess analytics" })).toBeVisible({
+      timeout: 15000,
+    });
+
+    await page.goto(`/sessions/${session.id}/guest-reviews`);
+    await expect(page.getByRole("heading", { name: "Guest reviews" })).toBeVisible({
+      timeout: 15000,
+    });
+  });
+
+  test("signs out and shows the public landing page", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Bingo Playlist Configurator" })).toBeVisible();
+
+    await signIn(page);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login|\/$/, { timeout: 15000 });
+    await page.goto("/sessions");
+    await expect(page).toHaveURL(/\/login/);
   });
 });

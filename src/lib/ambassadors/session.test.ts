@@ -21,5 +21,8 @@ describe("ambassador session", () => {
     });
     assert.equal(readAmbassadorSessionValue(`${value}x`, 1_000), null);
     assert.equal(readAmbassadorSessionValue(value, Date.now() + 40 * 24 * 60 * 60 * 1000), null);
+    assert.equal(readAmbassadorSessionValue(undefined, 1_000), null);
+    assert.equal(readAmbassadorSessionValue("amb_1.1000.2", 1_000), null);
+    assert.equal(readAmbassadorSessionValue(createAmbassadorSessionValue("amb_1", -1, 1_000), 1_000), null);
   });
 });
