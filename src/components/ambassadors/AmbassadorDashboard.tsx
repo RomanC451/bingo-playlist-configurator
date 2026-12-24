@@ -291,22 +291,31 @@ export function AmbassadorDashboard() {
             </div>
           </div>
           <div className="border-t border-white/10 px-4 py-3 sm:px-5">
-            <ol className="grid grid-cols-3 gap-2">
-              {LEVEL_STOPS.map((level, index) => {
-                const from = index === 0 ? 0 : LEVEL_STOPS[index - 1].minPoints;
-                const fill = segmentFill(dashboard.points, from, level.minPoints);
-                const reached = dashboard.points >= level.minPoints;
-                return (
-                  <li key={level.id} className={`rounded-2xl px-2 py-2 text-center text-xs sm:px-3 sm:text-sm ${reached ? "bg-[#ffe14a] text-[#141414]" : "bg-white/10 text-white"}`}>
-                    <div className="mb-1 h-1.5 overflow-hidden rounded-full bg-black/20">
-                      <div className="h-full rounded-full bg-[#ff4fa3]" style={{ width: `${fill}%` }} />
-                    </div>
-                    <p className="font-semibold">{ambassadorLevelName(level.name, lang)}</p>
-                    <p className={reached ? "text-[#141414]/80" : "text-white/80"}>{formatAmbassadorPoints(level.minPoints, lang)}</p>
-                  </li>
-                );
-              })}
-            </ol>
+            <div className="relative">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-[16.666%] top-[7px] h-1 -translate-y-1/2 rounded-full bg-white/15"
+              >
+                <div className="h-full rounded-full bg-[#ff4fa3]" style={{ width: `${levelLineFill(dashboard.points)}%` }} />
+              </div>
+              <ol className="relative grid grid-cols-3">
+                {LEVEL_STOPS.map((level) => {
+                  const reached = dashboard.points >= level.minPoints;
+                  return (
+                    <li key={level.id} className="relative z-10 flex flex-col items-center text-center">
+                      <span
+                        className={`size-3.5 rounded-full border-2 ${reached ? "border-[#ffe14a] bg-[#ffe14a]" : "border-white/45 bg-[#141414]"}`}
+                        aria-hidden="true"
+                      />
+                      <p className={`mt-2 text-xs font-semibold sm:text-sm ${reached ? "text-[#ffe14a]" : "text-white"}`}>
+                        {ambassadorLevelName(level.name, lang)}
+                      </p>
+                      <p className="text-[11px] text-white/75 sm:text-xs">{formatAmbassadorPoints(level.minPoints, lang)}</p>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
             <div className="mt-3 rounded-2xl bg-white/10 px-3 py-2">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#7ee0ff]">
                 {dashboard.nextLevel && nextLevelName ? copy.nextReward(nextLevelName) : copy.rewardsUnlocked}
@@ -498,10 +507,21 @@ function wasResubmitted(
   );
 }
 
-function segmentFill(points: number, from: number, to: number) {
-  if (points <= from) return 0;
-  if (points >= to) return 100;
-  return Math.round(((points - from) / (to - from)) * 100);
+function levelLineFill(points: number) {
+  const stops = LEVEL_STOPS.map((level) => level.minPoints);
+  const last = stops[stops.length - 1];
+  if (points <= stops[0]) return 0;
+  if (points >= last) return 100;
+  const segments = stops.length - 1;
+  for (let index = 1; index < stops.length; index += 1) {
+    const from = stops[index - 1];
+    const to = stops[index];
+    if (points <= to) {
+      const segment = (points - from) / (to - from);
+      return Math.round(((index - 1 + segment) / segments) * 100);
+    }
+  }
+  return 100;
 }
 
 function pointsForStoredAction(type: string) {
