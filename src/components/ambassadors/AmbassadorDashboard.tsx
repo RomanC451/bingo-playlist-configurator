@@ -272,24 +272,27 @@ export function AmbassadorDashboard() {
                 ? ` ${copy.pointsTo(formatAmbassadorPoints(dashboard.nextLevel.minPoints - dashboard.points, lang), nextLevelName)}`
                 : ` ${copy.topLevel}`}
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7ee0ff]">{copy.yourCode}</p>
+            <div className="mt-4">
               {ambassador.code ? (
                 <>
-                  <p className="min-w-0 break-all font-mono text-sm font-semibold tracking-[0.12em] text-white">
-                    {ambassador.code}
-                  </p>
                   <button
                     type="button"
-                    aria-label={copied ? copy.copied : copy.copy}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+                    aria-label={copied ? copy.copied : `${copy.copy} ${ambassador.code}`}
+                    className="flex h-11 w-full max-w-md items-center gap-3 rounded-2xl bg-white/10 px-3 text-left hover:bg-white/[0.14]"
                     onClick={() => void copyAmbassadorCode()}
                   >
-                    {copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+                    <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7ee0ff]">{copy.yourCode}</span>
+                    <span className="min-w-0 flex-1 truncate font-mono text-base font-semibold tracking-[0.14em] text-white">
+                      {ambassador.code}
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-white/80">
+                      {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+                      {copied ? copy.copied : copy.copy}
+                    </span>
                   </button>
                   <button
                     type="button"
-                    className="text-xs font-medium text-white/55 hover:text-white"
+                    className="mt-1 text-xs font-medium text-white/55 hover:text-white"
                     onClick={() => setCodeDialogOpen(true)}
                   >
                     {copy.changeCode}
