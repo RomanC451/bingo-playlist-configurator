@@ -1,16 +1,38 @@
+import Image from "next/image";
 import Link from "next/link";
+import bingoLogo from "../../../public/bingo.png";
 
 export default function AmbassadorLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-full bg-[#f4f1e8] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <header className="border-b border-emerald-900/10 bg-emerald-900 text-white">
-        <div className="mx-auto flex max-w-3xl items-center px-4 py-4">
-          <Link href="/ambassador" className="font-semibold tracking-tight">
-            Bingo Muzical ambassadors
+    <div
+      className="flex min-h-dvh flex-1 flex-col text-[#1c1914]"
+      style={{
+        backgroundColor: "#f6efe2",
+        backgroundImage:
+          "radial-gradient(circle at 12% 8%, rgba(255, 79, 163, 0.16), transparent 28%), radial-gradient(circle at 92% 0%, rgba(46, 196, 240, 0.18), transparent 26%), radial-gradient(circle at 80% 100%, rgba(255, 225, 74, 0.22), transparent 30%)",
+        fontFamily: "var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif",
+      }}
+    >
+      <header className="bg-[#111111] text-white">
+        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+          <Link href="/ambassador" className="flex items-center gap-3">
+            <span className="relative block h-14 w-32 overflow-hidden sm:h-16 sm:w-36">
+              <Image
+                src={bingoLogo}
+                alt="Bingo Muzical"
+                fill
+                className="scale-[1.45] object-contain object-center"
+                priority
+                sizes="144px"
+              />
+            </span>
+            <span className="text-sm font-semibold tracking-[0.14em] uppercase text-[#ffe14a]">
+              Ambassadors
+            </span>
           </Link>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl px-4 py-8">{children}</main>
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">{children}</main>
     </div>
   );
 }
