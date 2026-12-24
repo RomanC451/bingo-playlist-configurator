@@ -56,6 +56,7 @@ export function AmbassadorDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [codeDialogOpen, setCodeDialogOpen] = useState(false);
+  const [activityDialogOpen, setActivityDialogOpen] = useState(false);
 
   async function load() {
     const response = await fetch("/api/ambassador/me");
@@ -187,7 +188,18 @@ export function AmbassadorDashboard() {
             <div className="rounded-xl bg-white/10 px-4 py-3 sm:text-right">
               <p className="text-xs uppercase tracking-[0.16em] text-emerald-100">Your code</p>
               {ambassador.code ? (
-                <p className="mt-1 font-mono text-2xl font-semibold tracking-[0.18em]">{ambassador.code}</p>
+                <div className="mt-1">
+                  <p className="font-mono text-2xl font-semibold tracking-[0.18em]">{ambassador.code}</p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() => setCodeDialogOpen(true)}
+                  >
+                    Change code
+                  </Button>
+                </div>
               ) : (
                 <Button type="button" variant="secondary" className="mt-2" onClick={() => setCodeDialogOpen(true)}>
                   Set code
@@ -223,14 +235,20 @@ export function AmbassadorDashboard() {
       {error && <p className="text-sm text-red-600">{error}</p>}
 
       {approved && (
-        <AddActivity
-          locked={!ambassador.code}
-          saving={saving}
-          setSaving={setSaving}
-          setError={setError}
-          onNeedCode={() => setCodeDialogOpen(true)}
-          onSubmitted={load}
-        />
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            onClick={() => {
+              if (!ambassador.code) {
+                setCodeDialogOpen(true);
+                return;
+              }
+              setActivityDialogOpen(true);
+            }}
+          >
+            Add an activity
+          </Button>
+        </div>
       )}
 
       {approved && (
@@ -239,7 +257,7 @@ export function AmbassadorDashboard() {
           {dashboard.actions.length === 0 ? (
             <p className="mt-2 text-sm text-zinc-500">
               {ambassador.code
-                ? "Nothing submitted yet. Add a share or an original post above."
+                ? "Nothing submitted yet. Use Add an activity to log a share or an original post."
                 : "Activity will show up here after you set a code and submit one."}
             </p>
           ) : (
@@ -277,9 +295,18 @@ export function AmbassadorDashboard() {
         </section>
       )}
 
+      <AddActivityDialog
+        open={activityDialogOpen}
+        saving={saving}
+        setSaving={setSaving}
+        onClose={() => setActivityDialogOpen(false)}
+        onSubmitted={load}
+      />
+
       <CodeDialog
         open={codeDialogOpen}
         saving={saving}
+        currentCode={ambassador.code}
         onClose={() => setCodeDialogOpen(false)}
         onSave={async (nextCode) => {
           setSaving(true);
@@ -355,26 +382,48 @@ function formatActionDate(value: string) {
   return new Intl.DateTimeFormat("en", { day: "numeric", month: "short" }).format(new Date(value));
 }
 
-function AddActivity({
-  locked,
+function AddActivityDialog({
+  open,
   saving,
   setSaving,
-  setError,
-  onNeedCode,
+  onClose,
   onSubmitted,
 }: {
-  locked: boolean;
+  open: boolean;
   saving: boolean;
   setSaving: (value: boolean) => void;
-  setError: (value: string | null) => void;
-  onNeedCode: () => void;
+  onClose: () => void;
   onSubmitted: () => Promise<void>;
 }) {
+  const titleId = useId();
   const [type, setType] = useState<SocialActionType>("SHARE_POST");
   const [proofUrl, setProofUrl] = useState("");
   const [note, setNote] = useState("");
   const [proof, setProof] = useState<File | null>(null);
   const [proofInputKey, setProofInputKey] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [openSeen, setOpenSeen] = useState(open);
+
+  if (open !== openSeen) {
+    setOpenSeen(open);
+    if (!open) {
+      setType("SHARE_POST");
+      setProofUrl("");
+      setNote("");
+      setProof(null);
+      setProofInputKey((value) => value + 1);
+      setError(null);
+    }
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !saving) onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, saving, onClose]);
 
   async function submitAction(event: React.FormEvent) {
     event.preventDefault();
@@ -396,10 +445,7 @@ function AddActivity({
         setError(errorMessageFromBody(body, "Could not save the action."));
         return;
       }
-      setProofUrl("");
-      setNote("");
-      setProof(null);
-      setProofInputKey((value) => value + 1);
+      onClose();
       await onSubmitted();
     } catch {
       setError("Could not save the action.");
@@ -408,68 +454,84 @@ function AddActivity({
     }
   }
 
+  if (!open) return null;
+
   return (
-    <section aria-labelledby="add-activity" className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
-      <h2 id="add-activity" className="font-semibold">Add an activity</h2>
-      <p className="mt-1 text-sm text-zinc-500">
-        Shares must be public. Your own posts must describe the event correctly and mention the organizer.
-      </p>
-      {locked ? (
-        <div className="mt-4 rounded-xl bg-zinc-50 p-4 text-sm dark:bg-zinc-900">
-          <p>Set your ambassador code before you log an activity.</p>
-          <Button type="button" className="mt-3" onClick={onNeedCode}>Set code</Button>
-        </div>
-      ) : (
-        <form onSubmit={(event) => void submitAction(event)} className="mt-4">
-          <label className="block text-sm font-medium">
-            Activity
-            <select
-              value={type}
-              onChange={(event) => setType(event.target.value as SocialActionType)}
-              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950"
-            >
-              {SOCIAL_ACTION_TYPES.map((actionType) => (
-                <option key={actionType} value={actionType}>
-                  {AMBASSADOR_ACTION_LABELS[actionType]} · {pointsForAction(actionType)} points
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="mt-4 block text-sm font-medium">
-            Screenshot
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              key={proofInputKey}
-              className="mt-1 block w-full text-sm"
-              onChange={(event) => setProof(event.target.files?.[0] ?? null)}
-            />
-          </label>
-          <label className="mt-4 block text-sm font-medium">
-            Link to the post, if you have one
-            <Input className="mt-1" value={proofUrl} onChange={(event) => setProofUrl(event.target.value)} placeholder="https://" />
-          </label>
-          <label className="mt-4 block text-sm font-medium">
-            Note
-            <Input className="mt-1" value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} />
-          </label>
-          <Button type="submit" className="mt-4" disabled={saving}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="presentation">
+      <button
+        type="button"
+        aria-label="Close dialog"
+        className="absolute inset-0 bg-black/40"
+        disabled={saving}
+        onClick={onClose}
+      />
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
+        onSubmit={(event) => void submitAction(event)}
+      >
+        <h2 id={titleId} className="text-lg font-semibold">Add an activity</h2>
+        <p className="mt-2 text-sm text-zinc-500">
+          Shares must be public. Your own posts must describe the event correctly and mention the organizer.
+        </p>
+        <label className="mt-4 block text-sm font-medium">
+          Activity
+          <select
+            value={type}
+            onChange={(event) => setType(event.target.value as SocialActionType)}
+            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950"
+          >
+            {SOCIAL_ACTION_TYPES.map((actionType) => (
+              <option key={actionType} value={actionType}>
+                {AMBASSADOR_ACTION_LABELS[actionType]} · {pointsForAction(actionType)} points
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="mt-4 block text-sm font-medium">
+          Screenshot
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            key={proofInputKey}
+            className="mt-1 block w-full text-sm"
+            onChange={(event) => setProof(event.target.files?.[0] ?? null)}
+          />
+        </label>
+        <label className="mt-4 block text-sm font-medium">
+          Link to the post, if you have one
+          <Input className="mt-1" value={proofUrl} onChange={(event) => setProofUrl(event.target.value)} placeholder="https://" />
+        </label>
+        <label className="mt-4 block text-sm font-medium">
+          Note
+          <Input className="mt-1" value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} />
+        </label>
+        {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+        <div className="mt-4 flex justify-end gap-2">
+          <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={saving}>
             {saving ? "Saving…" : "Submit for review"}
           </Button>
-        </form>
-      )}
-    </section>
+        </div>
+      </form>
+    </div>
   );
 }
 
 function CodeDialog({
   open,
   saving,
+  currentCode,
   onClose,
   onSave,
 }: {
   open: boolean;
   saving: boolean;
+  currentCode: string | null;
   onClose: () => void;
   onSave: (code: string) => Promise<string | null>;
 }) {
@@ -480,7 +542,8 @@ function CodeDialog({
 
   if (open !== openSeen) {
     setOpenSeen(open);
-    if (!open) {
+    if (open) setCode(currentCode ?? "");
+    else {
       setCode("");
       setError(null);
     }
@@ -523,9 +586,12 @@ function CodeDialog({
           })();
         }}
       >
-        <h2 id={titleId} className="text-lg font-semibold">Set your ambassador code</h2>
+        <h2 id={titleId} className="text-lg font-semibold">
+          {currentCode ? "Change your ambassador code" : "Set your ambassador code"}
+        </h2>
         <p className="mt-2 text-sm text-zinc-500">
-          Participants enter this code when they register. Use 3 to 20 letters or numbers, for example MARIA10. You cannot change it later.
+          Participants enter this code when they register. Use 3 to 20 letters or numbers, for example MARIA10.
+          {currentCode ? " A new code replaces the current one for later registrations." : ""}
         </p>
         <label className="mt-4 block text-sm font-medium">
           Ambassador code
@@ -545,7 +611,7 @@ function CodeDialog({
             Cancel
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Save code"}
+            {saving ? "Saving…" : currentCode ? "Save new code" : "Save code"}
           </Button>
         </div>
       </form>

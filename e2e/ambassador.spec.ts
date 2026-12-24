@@ -90,6 +90,7 @@ test.describe("ambassadors", () => {
     await expect(ambassadorPage.getByText("Share a post or story")).toBeVisible();
     await expect(ambassadorPage.getByText("Create an original post or story")).toBeVisible();
     await expect(ambassadorPage.getByRole("heading", { name: "Change password" })).toHaveCount(0);
+    await expect(ambassadorPage.getByRole("link", { name: "Organizer sign in" })).toHaveCount(0);
     await ambassadorPage.getByRole("button", { name: "Set code" }).first().click();
     const codeDialog = ambassadorPage.getByRole("dialog", { name: "Set your ambassador code" });
     await codeDialog.getByPlaceholder("MARIA10").fill(code);
@@ -97,9 +98,16 @@ test.describe("ambassadors", () => {
     await expect(ambassadorPage.getByText(code, { exact: true })).toBeVisible({ timeout: 15000 });
     await expect(ambassadorPage.getByText("0 points", { exact: true })).toBeVisible();
 
-    const addActivity = ambassadorPage.locator("section").filter({
-      has: ambassadorPage.getByRole("heading", { name: "Add an activity" }),
-    });
+    const changedCode = `${code}B`;
+    await ambassadorPage.getByRole("button", { name: "Change code" }).click();
+    const changeDialog = ambassadorPage.getByRole("dialog", { name: "Change your ambassador code" });
+    await changeDialog.getByPlaceholder("MARIA10").fill(changedCode);
+    await changeDialog.getByRole("button", { name: "Save new code" }).click();
+    await expect(ambassadorPage.getByText(changedCode, { exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(ambassadorPage.getByText(code, { exact: true })).toHaveCount(0);
+
+    await ambassadorPage.getByRole("button", { name: "Add an activity" }).click();
+    const addActivity = ambassadorPage.getByRole("dialog", { name: "Add an activity" });
     await addActivity.getByLabel("Screenshot").setInputFiles({
       name: "share.png",
       mimeType: "image/png",
@@ -115,6 +123,7 @@ test.describe("ambassadors", () => {
     ).toBeVisible();
     await expect(ambassadorPage.getByText("Share of an official post", { exact: true })).toBeVisible();
 
+    await ambassadorPage.getByRole("button", { name: "Add an activity" }).click();
     await addActivity.getByLabel("Activity").selectOption("OWN_POST");
     await addActivity.getByLabel("Screenshot").setInputFiles({
       name: "original.png",
