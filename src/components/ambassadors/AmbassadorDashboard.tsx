@@ -150,23 +150,22 @@ export function AmbassadorDashboard() {
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-[28px] border border-[#e4d3b4] bg-[linear-gradient(180deg,#fff4c8_0%,#fffaf1_58%)] shadow-[0_18px_40px_rgba(28,25,20,0.08)]">
-        <div className="px-4 pt-3">
-          <Image
-            src={bingoBanner}
-            alt={copy.bannerAlt}
-            className="mx-auto h-12 w-auto max-w-full object-contain sm:h-20"
-            priority
-          />
-        </div>
-        <div className="flex items-start justify-between gap-4 px-5 py-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#d4146a]">{copy.desk}</p>
-            <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-3xl">{copy.hello(ambassador.name)}</h1>
-          </div>
-          <Button type="button" variant="outline" className="min-h-11 shrink-0 whitespace-nowrap bg-[#fffaf1] text-[#1c1914]" onClick={() => void signOut()}>
+      <div className="rounded-[28px] border border-[#e4d3b4] bg-[linear-gradient(180deg,#fff4c8_0%,#fffaf1_58%)] px-4 py-3 shadow-[0_18px_40px_rgba(28,25,20,0.08)] sm:flex sm:items-center sm:gap-5 sm:px-5">
+        <Image
+          src={bingoBanner}
+          alt={copy.bannerAlt}
+          className="mx-auto h-10 w-auto max-w-full object-contain sm:mx-0 sm:h-12"
+          priority
+        />
+        <div className="mt-2 flex items-center justify-between gap-3 sm:mt-0 sm:min-w-0 sm:flex-1">
+          <h1 className="min-w-0 text-lg font-semibold tracking-tight sm:text-2xl">{copy.hello(ambassador.name)}</h1>
+          <button
+            type="button"
+            className="min-h-11 shrink-0 text-sm font-medium text-[#3f3a33] underline-offset-4 hover:underline"
+            onClick={() => void signOut()}
+          >
             {copy.signOut}
-          </Button>
+          </button>
         </div>
       </div>
 

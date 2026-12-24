@@ -105,7 +105,6 @@ export const ambassadorCopy = {
     sending: "Sending…",
     createFailed: "Could not create the account.",
     alreadyRegistered: "Already registered?",
-    desk: "Ambassador desk",
     hello: (name: string) => `Hello, ${name}`,
     signOut: "Sign out",
     pendingSignup:
@@ -128,7 +127,7 @@ export const ambassadorCopy = {
     originalDetail: "Post something original about the event and mention the organizer.",
     originalLocked: "Set your code first. Then you can log an original post.",
     addOriginal: "Add an original post",
-    currentScore: "Your points",
+    currentScore: "Your points:",
     waitingReview: (points: string) => `${points} waiting for review`,
     yourCode: "Your code",
     copy: "Copy",
@@ -208,7 +207,6 @@ export const ambassadorCopy = {
     sending: "Se trimite…",
     createFailed: "Contul nu a putut fi creat.",
     alreadyRegistered: "Ai deja cont?",
-    desk: "Biroul ambasadorului",
     hello: (name: string) => `Salut, ${name}`,
     signOut: "Ieși din cont",
     pendingSignup:
@@ -231,7 +229,7 @@ export const ambassadorCopy = {
     originalDetail: "Publică ceva original despre eveniment și menționează organizatorul.",
     originalLocked: "Setează mai întâi codul. Apoi poți înregistra o postare originală.",
     addOriginal: "Adaugă o postare originală",
-    currentScore: "Punctele tale",
+    currentScore: "Punctele tale:",
     waitingReview: (points: string) => `${points} în așteptarea verificării`,
     yourCode: "Codul tău",
     copy: "Copiază",

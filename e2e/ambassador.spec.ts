@@ -96,7 +96,7 @@ test.describe("ambassadors", () => {
     await codeDialog.getByPlaceholder("YOURCODE").fill(code);
     await codeDialog.getByRole("button", { name: "Save code" }).click();
     await expect(ambassadorPage.getByText(code, { exact: true })).toBeVisible({ timeout: 15000 });
-    await expect(ambassadorPage.getByText("Your points", { exact: true })).toBeVisible();
+    await expect(ambassadorPage.getByText("Your points:", { exact: true })).toBeVisible();
     await expect(ambassadorPage.locator("p.text-4xl")).toHaveText("0");
     await expect(ambassadorPage.getByRole("button", { name: "Change code" })).toHaveCount(0);
 
@@ -157,7 +157,7 @@ test.describe("ambassadors", () => {
     await ambassadorPage.getByRole("button", { name: "Română" }).click();
     await expect(ambassadorPage.getByRole("heading", { name: `Salut, ${name}` })).toBeVisible();
     await expect(ambassadorPage.getByRole("heading", { name: "Primii pași" })).toBeVisible();
-    await expect(ambassadorPage.getByText("Punctele tale", { exact: true })).toBeVisible();
+    await expect(ambassadorPage.getByText("Punctele tale:", { exact: true })).toBeVisible();
     await expect(ambassadorPage.locator("p.text-4xl")).toHaveText("5");
     await expect
       .poll(async () => (await ambassadorContext.cookies()).find((cookie) => cookie.name === "app-locale")?.value)
