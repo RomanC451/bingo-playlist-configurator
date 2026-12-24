@@ -4,6 +4,7 @@ import { latestEdition } from "@/lib/ambassadors/queries";
 import { normalizeProofUrl, proofImageFromFile } from "@/lib/ambassadors/proof";
 import { isSocialActionType } from "@/lib/ambassadors/scoring";
 import { currentAmbassadorId } from "@/lib/ambassadors/session";
+import { proofHash } from "@/lib/ambassadors/proof-hash";
 import { prisma } from "@/lib/db";
 
 export async function POST(request: Request) {
@@ -45,6 +46,23 @@ export async function POST(request: Request) {
     if (!edition) return internalError("No edition is open yet.", 409);
 
     const bytes = new Uint8Array(await file.arrayBuffer());
+    const hash = proofHash(bytes);
+    const duplicate = await prisma.ambassadorAction.findFirst({
+      where: {
+        ambassadorId,
+        editionId: edition.id,
+        status: { not: "REJECTED" },
+        OR: [
+          { proofHash: hash },
+          ...(proofUrl.url ? [{ proofUrl: proofUrl.url }] : []),
+        ],
+      },
+      select: { id: true },
+    });
+    if (duplicate) {
+      return internalError("That screenshot or post link was already submitted.", 409);
+    }
+
     const action = await prisma.ambassadorAction.create({
       data: {
         ambassadorId,
@@ -53,6 +71,7 @@ export async function POST(request: Request) {
         proofUrl: proofUrl.url,
         proofImage: Buffer.from(bytes),
         proofMimeType: file.type,
+        proofHash: hash,
         note: note || null,
       },
       select: { id: true },

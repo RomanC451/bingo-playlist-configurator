@@ -11,6 +11,7 @@ type Edition = { id: string; number: number; name: string };
 
 type Action = {
   id: string;
+  type: string;
   label: string;
   status: string;
   points: number;
@@ -32,18 +33,27 @@ type Ambassador = {
   actions: Action[];
 };
 
+type PendingAction = Action & {
+  ambassador: { id: string; name: string; code: string | null };
+  edition: Edition;
+};
+
 type Payload = {
   editions: Edition[];
   edition: Edition | null;
   ambassadors: Ambassador[];
+  pendingActions: PendingAction[];
+  participants: { id: string; name: string; credited: boolean }[];
 };
 
 export function AmbassadorsAdmin() {
   const [data, setData] = useState<Payload | null>(null);
   const [editionId, setEditionId] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [participantName, setParticipantName] = useState("");
+  const [participantId, setParticipantId] = useState("");
   const [ambassadorId, setAmbassadorId] = useState("");
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetAmbassadorId, setResetAmbassadorId] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
 
   async function load(nextEditionId = editionId) {
@@ -116,7 +126,7 @@ export function AmbassadorsAdmin() {
         body: JSON.stringify({
           ambassadorId,
           editionId: data.edition.id,
-          participantName,
+          participantId,
         }),
       });
       const body = await readJsonResponse<{ error?: string }>(response);
@@ -124,7 +134,7 @@ export function AmbassadorsAdmin() {
         setError(errorMessageFromBody(body, "Could not credit the registration."));
         return;
       }
-      setParticipantName("");
+      setParticipantId("");
       await load();
     } finally {
       setBusyId(null);
@@ -132,14 +142,17 @@ export function AmbassadorsAdmin() {
   }
 
   const pendingSignups = data?.ambassadors.filter((ambassador) => ambassador.status === "PENDING") ?? [];
-  const pendingActions =
+  const reviewedSignups = data?.ambassadors.filter((ambassador) => ambassador.status !== "PENDING") ?? [];
+  const pendingActions = data?.pendingActions ?? [];
+  const reviewedActions =
     data?.ambassadors.flatMap((ambassador) =>
       ambassador.actions
-        .filter((action) => action.status === "PENDING")
+        .filter((action) => action.status !== "PENDING")
         .map((action) => ({ ambassador, action })),
     ) ?? [];
   const readyAmbassadors =
     data?.ambassadors.filter((ambassador) => ambassador.status === "APPROVED" && ambassador.code) ?? [];
+  const openParticipants = data?.participants.filter((participant) => !participant.credited) ?? [];
 
   return (
     <div>
@@ -207,12 +220,13 @@ export function AmbassadorsAdmin() {
               <p className="mt-2 text-sm text-zinc-500">No actions waiting.</p>
             ) : (
               <ul className="mt-3 space-y-3">
-                {pendingActions.map(({ ambassador, action }) => (
+                {pendingActions.map((action) => (
                   <li key={action.id} className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
-                    <p className="font-medium">{ambassador.name}</p>
+                    <p className="font-medium">{action.ambassador.name}</p>
                     <p className="text-sm text-zinc-500">
                       {action.label}
-                      {ambassador.code ? ` · ${ambassador.code}` : ""}
+                      {action.ambassador.code ? ` · ${action.ambassador.code}` : ""}
+                      {` · Edition ${action.edition.number}`}
                     </p>
                     {action.note && <p className="mt-2 text-sm">{action.note}</p>}
                     {action.proofUrl && (
@@ -224,7 +238,7 @@ export function AmbassadorsAdmin() {
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={`/api/ambassadors/actions/${action.id}/proof`}
-                        alt={`Screenshot from ${ambassador.name}`}
+                        alt={`Screenshot from ${action.ambassador.name}`}
                         className="mt-3 max-h-64 rounded-lg border border-zinc-200 dark:border-zinc-800"
                       />
                     )}
@@ -245,24 +259,129 @@ export function AmbassadorsAdmin() {
           <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
             <h2 className="font-medium">Credit a registration</h2>
             <p className="mt-1 text-sm text-zinc-500">A participant who registered with an ambassador code adds 40 points.</p>
-            <form onSubmit={(event) => void creditParticipant(event)} className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+            {data.participants.length === 0 ? (
+              <p className="mt-3 text-sm text-zinc-500">Import the edition workbook before crediting registrations.</p>
+            ) : (
+              <form onSubmit={(event) => void creditParticipant(event)} className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                <select
+                  value={ambassadorId}
+                  onChange={(event) => setAmbassadorId(event.target.value)}
+                  required
+                  className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                >
+                  <option value="">Ambassador</option>
+                  {readyAmbassadors.map((ambassador) => (
+                    <option key={ambassador.id} value={ambassador.id}>
+                      {ambassador.name} · {ambassador.code}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={participantId}
+                  onChange={(event) => setParticipantId(event.target.value)}
+                  required
+                  className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                >
+                  <option value="">Participant</option>
+                  {openParticipants.map((participant) => (
+                    <option key={participant.id} value={participant.id}>
+                      {participant.name}
+                    </option>
+                  ))}
+                </select>
+                <Button type="submit" disabled={busyId === "participant" || !data.edition}>
+                  Add 40 points
+                </Button>
+              </form>
+            )}
+          </section>
+
+          <section>
+            <h2 className="font-medium">Reviewed signups and actions</h2>
+            <ul className="mt-3 space-y-3">
+              {reviewedSignups.map((ambassador) => (
+                <li key={ambassador.id} className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-zinc-950">
+                  <div>
+                    <p className="font-medium">{ambassador.name}</p>
+                    <p className="text-sm text-zinc-500">{ambassador.status.toLowerCase()}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busyId === ambassador.id}
+                    onClick={() => void reviewSignup(ambassador.id, ambassador.status === "APPROVED" ? "REJECTED" : "APPROVED")}
+                  >
+                    {ambassador.status === "APPROVED" ? "Reject signup" : "Confirm signup"}
+                  </Button>
+                </li>
+              ))}
+              {reviewedActions.map(({ ambassador, action }) => (
+                <li key={action.id} className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-zinc-950">
+                  <div>
+                    <p className="font-medium">{ambassador.name}</p>
+                    <p className="text-sm text-zinc-500">
+                      {action.label}
+                      {action.participantName ? ` · ${action.participantName}` : ""}
+                      {` · ${action.status.toLowerCase()}`}
+                    </p>
+                  </div>
+                  {action.type !== "PARTICIPANT" || action.status === "APPROVED" ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busyId === action.id}
+                      onClick={() => void reviewAction(action.id, action.status === "APPROVED" ? "REJECTED" : "APPROVED")}
+                    >
+                      {action.status === "APPROVED" ? "Undo approval" : "Approve"}
+                    </Button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <h2 className="font-medium">Reset an ambassador password</h2>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void (async () => {
+                  setBusyId("password");
+                  try {
+                    const response = await fetch(`/api/ambassadors/${resetAmbassadorId}/password`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ password: resetPassword }),
+                    });
+                    const body = await readJsonResponse<{ error?: string }>(response);
+                    if (!response.ok) {
+                      setError(errorMessageFromBody(body, "Could not reset the password."));
+                      return;
+                    }
+                    setResetPassword("");
+                    setError(null);
+                  } finally {
+                    setBusyId(null);
+                  }
+                })();
+              }}
+              className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
+            >
               <select
-                value={ambassadorId}
-                onChange={(event) => setAmbassadorId(event.target.value)}
+                value={resetAmbassadorId}
+                onChange={(event) => setResetAmbassadorId(event.target.value)}
                 required
                 className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
               >
                 <option value="">Ambassador</option>
-                {readyAmbassadors.map((ambassador) => (
+                {data.ambassadors.map((ambassador) => (
                   <option key={ambassador.id} value={ambassador.id}>
-                    {ambassador.name} · {ambassador.code}
+                    {ambassador.name}
                   </option>
                 ))}
               </select>
-              <Input value={participantName} onChange={(event) => setParticipantName(event.target.value)} required placeholder="Participant name" />
-              <Button type="submit" disabled={busyId === "participant" || !data.edition}>
-                Add 40 points
-              </Button>
+              <Input type="password" value={resetPassword} onChange={(event) => setResetPassword(event.target.value)} required minLength={8} placeholder="New password" />
+              <Button type="submit" disabled={busyId === "password"}>Reset password</Button>
             </form>
           </section>
 

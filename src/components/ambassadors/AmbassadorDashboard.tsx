@@ -20,7 +20,9 @@ type Dashboard = {
     status: "PENDING" | "APPROVED" | "REJECTED";
     reviewNote: string | null;
   };
+  editions: { id: string; number: number; name: string }[];
   edition: { id: string; number: number; name: string } | null;
+  currentEditionId: string | null;
   points: number;
   pendingPoints: number;
   level: { name: string; rewards: string[] } | null;
@@ -50,9 +52,13 @@ export function AmbassadorDashboard() {
   const [proof, setProof] = useState<File | null>(null);
   const [proofInputKey, setProofInputKey] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [editionId, setEditionId] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
 
-  async function load() {
-    const response = await fetch("/api/ambassador/me");
+  async function load(nextEditionId = editionId) {
+    const query = nextEditionId ? `?editionId=${encodeURIComponent(nextEditionId)}` : "";
+    const response = await fetch(`/api/ambassador/me${query}`);
     if (response.status === 401) {
       router.push("/ambassador/login");
       return;
@@ -63,6 +69,7 @@ export function AmbassadorDashboard() {
       return;
     }
     setDashboard(body);
+    setEditionId(body.edition?.id ?? "");
     setError(null);
   }
 
@@ -157,6 +164,27 @@ export function AmbassadorDashboard() {
         </Button>
       </div>
 
+      {dashboard.editions.length > 1 && (
+        <label className="block max-w-sm text-sm font-medium">
+          Edition
+          <select
+            value={editionId}
+            onChange={(event) => {
+              const next = event.target.value;
+              setEditionId(next);
+              void load(next);
+            }}
+            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950"
+          >
+            {dashboard.editions.map((edition) => (
+              <option key={edition.id} value={edition.id}>
+                Edition {edition.number} · {edition.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       {ambassador.status === "PENDING" && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-900 dark:bg-amber-950/30">
           Your signup is waiting for the organizing team to confirm it.
@@ -203,6 +231,7 @@ export function AmbassadorDashboard() {
             )}
           </section>
 
+          {dashboard.edition?.id === dashboard.currentEditionId ? (
           <form onSubmit={(event) => void submitAction(event)} className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
             <h2 className="font-medium">Add an action</h2>
             <p className="mt-1 text-sm text-zinc-500">
@@ -244,8 +273,47 @@ export function AmbassadorDashboard() {
               {saving ? "Saving…" : "Submit for review"}
             </Button>
           </form>
+          ) : (
+            <p className="text-sm text-zinc-500">New actions are added to the current edition.</p>
+          )}
         </>
       )}
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void (async () => {
+            setSaving(true);
+            setError(null);
+            try {
+              const response = await fetch("/api/ambassador/password", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ currentPassword, newPassword }),
+              });
+              const body = await readJsonResponse<{ error?: string }>(response);
+              if (!response.ok) {
+                setError(errorMessageFromBody(body, "Could not change the password."));
+                return;
+              }
+              setCurrentPassword("");
+              setNewPassword("");
+            } catch {
+              setError("Could not change the password.");
+            } finally {
+              setSaving(false);
+            }
+          })();
+        }}
+        className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950"
+      >
+        <h2 className="font-medium">Change password</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Input type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required placeholder="Current password" autoComplete="current-password" />
+          <Input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required minLength={8} placeholder="New password" autoComplete="new-password" />
+        </div>
+        <Button type="submit" className="mt-4" disabled={saving}>Save password</Button>
+      </form>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 

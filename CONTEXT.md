@@ -73,7 +73,9 @@ Mapping of a local MP3 file to a **Track** during **SessionAudioUpload**, either
 - **ClipGuess** public audio streams require a valid share token and guest id; uploaded audio is proxied through the app (S3 bucket stays private).
 - Team join is admin-only: add member by email (no accept flow).
 - **Ambassador** accounts are separate from team users. An ambassador session cannot open the organizer app, and a team session cannot open the ambassador pages.
-- Ambassador actions for the latest **BingoEdition** are reviewed in the organizer app before points count.
+- Ambassador verification is limited to owners and admins of the first team. Set `AMBASSADOR_ORGANIZER_EMAILS` to allow only those accounts instead. Creating another team does not grant verification access.
+- Ambassador actions for the current **BingoEdition** are reviewed in the organizer app before points count. Earlier edition scores stay available.
+- A participant credit must match an imported participant on that edition, and each participant can be credited once.
 
 ## Bootstrap
 

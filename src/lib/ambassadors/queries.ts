@@ -58,7 +58,7 @@ export async function latestEdition() {
   });
 }
 
-export async function ambassadorDashboard(ambassadorId: string) {
+export async function ambassadorDashboard(ambassadorId: string, editionId?: string | null) {
   const ambassador = await prisma.ambassador.findUnique({
     where: { id: ambassadorId },
     select: {
@@ -72,7 +72,13 @@ export async function ambassadorDashboard(ambassadorId: string) {
   });
   if (!ambassador) return null;
 
-  const edition = await latestEdition();
+  const editions = await prisma.bingoEdition.findMany({
+    orderBy: { number: "desc" },
+    select: { id: true, number: true, name: true },
+  });
+  const edition = editionId
+    ? editions.find((item) => item.id === editionId) ?? editions[0] ?? null
+    : editions[0] ?? null;
   const actions = edition
     ? await prisma.ambassadorAction.findMany({
         where: { ambassadorId, editionId: edition.id },
@@ -84,7 +90,9 @@ export async function ambassadorDashboard(ambassadorId: string) {
   const points = approvedScore(actions);
   return {
     ambassador,
+    editions,
     edition,
+    currentEditionId: editions[0]?.id ?? null,
     points,
     pendingPoints: pendingScore(actions),
     level: ambassadorLevel(points),

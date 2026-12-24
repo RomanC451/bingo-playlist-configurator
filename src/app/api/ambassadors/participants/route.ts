@@ -1,66 +1,78 @@
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { internalError } from "@/lib/api-errors";
-import { requireAuth } from "@/lib/api-auth";
+import { requireAmbassadorOrganizer } from "@/lib/ambassadors/organizer";
+import { normalizeParticipantName } from "@/lib/ambassadors/proof-hash";
 import { pointsForAction } from "@/lib/ambassadors/scoring";
 import { prisma } from "@/lib/db";
 
 const participantSchema = z.object({
   ambassadorId: z.string().min(1),
   editionId: z.string().min(1),
-  participantName: z.string().trim().min(1).max(120),
+  participantId: z.string().min(1),
 });
 
 export async function POST(request: Request) {
-  const { session, error } = await requireAuth();
+  const { session, error } = await requireAmbassadorOrganizer();
   if (error) return error;
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return internalError("Enter the participant name.", 400);
+    return internalError("Choose a participant from the edition list.", 400);
   }
 
   const parsed = participantSchema.safeParse(body);
-  if (!parsed.success) return internalError("Choose an ambassador and enter the participant name.", 400);
+  if (!parsed.success) return internalError("Choose an ambassador and a participant from the edition list.", 400);
 
   try {
-    const [ambassador, edition] = await Promise.all([
+    const [ambassador, participant] = await Promise.all([
       prisma.ambassador.findUnique({
         where: { id: parsed.data.ambassadorId },
         select: { id: true, status: true, code: true },
       }),
-      prisma.bingoEdition.findUnique({
-        where: { id: parsed.data.editionId },
-        select: { id: true },
+      prisma.bingoEditionParticipant.findFirst({
+        where: { id: parsed.data.participantId, editionId: parsed.data.editionId },
+        select: { id: true, name: true, editionId: true },
       }),
     ]);
     if (!ambassador || ambassador.status !== "APPROVED" || !ambassador.code) {
       return internalError("That ambassador is not ready to receive registrations.", 400);
     }
-    if (!edition) return internalError("Edition not found.", 404);
+    if (!participant) {
+      return internalError("That participant is not on this edition's imported list.", 400);
+    }
 
-    const duplicate = await prisma.ambassadorAction.findFirst({
+    const earlierCredits = await prisma.ambassadorAction.findMany({
       where: {
-        ambassadorId: ambassador.id,
-        editionId: edition.id,
+        editionId: participant.editionId,
         type: "PARTICIPANT",
-        participantName: { equals: parsed.data.participantName, mode: "insensitive" },
-        status: { not: "REJECTED" },
+        status: "APPROVED",
+        participantId: null,
       },
-      select: { id: true },
+      select: { participantName: true },
     });
-    if (duplicate) return internalError("That participant is already credited to this ambassador.", 409);
+    if (
+      earlierCredits.some(
+        (row) =>
+          row.participantName &&
+          normalizeParticipantName(row.participantName) === normalizeParticipantName(participant.name),
+      )
+    ) {
+      return internalError("That participant is already credited to an ambassador.", 409);
+    }
 
     const action = await prisma.ambassadorAction.create({
       data: {
         ambassadorId: ambassador.id,
-        editionId: edition.id,
+        editionId: participant.editionId,
         type: "PARTICIPANT",
         status: "APPROVED",
         points: pointsForAction("PARTICIPANT"),
-        participantName: parsed.data.participantName,
+        participantId: participant.id,
+        participantName: participant.name,
         reviewedAt: new Date(),
         reviewedByUserId: session!.user!.id,
       },
@@ -68,6 +80,9 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ id: action.id }, { status: 201 });
   } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return internalError("That participant is already credited to an ambassador.", 409);
+    }
     console.error(err);
     return internalError("Could not credit the registration.");
   }

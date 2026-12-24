@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { internalError } from "@/lib/api-errors";
-import { requireAuth } from "@/lib/api-auth";
+import { requireAmbassadorOrganizer } from "@/lib/ambassadors/organizer";
 import { pointsForAction } from "@/lib/ambassadors/scoring";
 import { prisma } from "@/lib/db";
 
@@ -13,7 +13,7 @@ const reviewSchema = z.object({
 });
 
 export async function POST(request: Request, context: RouteContext) {
-  const { session, error } = await requireAuth();
+  const { session, error } = await requireAmbassadorOrganizer();
   if (error) return error;
 
   const { id } = await context.params;
@@ -30,16 +30,26 @@ export async function POST(request: Request, context: RouteContext) {
   try {
     const action = await prisma.ambassadorAction.findUnique({
       where: { id },
-      select: { id: true, status: true, type: true },
+      select: { id: true, status: true, type: true, participantId: true },
     });
     if (!action) return internalError("Action not found.", 404);
-    if (action.status !== "PENDING") return internalError("This action was already reviewed.", 409);
+    if (
+      action.type === "PARTICIPANT" &&
+      parsed.data.status === "APPROVED" &&
+      !action.participantId
+    ) {
+      return internalError("Credit this participant again from the registration list.", 409);
+    }
 
     await prisma.ambassadorAction.update({
       where: { id },
       data: {
         status: parsed.data.status,
         points: parsed.data.status === "APPROVED" ? pointsForAction(action.type) : 0,
+        participantId:
+          action.type === "PARTICIPANT" && parsed.data.status === "REJECTED"
+            ? null
+            : action.participantId,
         reviewNote: parsed.data.reviewNote || null,
         reviewedAt: new Date(),
         reviewedByUserId: session!.user!.id,

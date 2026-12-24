@@ -16,6 +16,16 @@ export async function replaceEditionRows(input: {
 }) {
   const { editionId, userId, fileKey, fileName, parsed } = input;
   await prisma.$transaction(async (tx) => {
+    await tx.ambassadorAction.updateMany({
+      where: { editionId, type: "PARTICIPANT", status: "APPROVED" },
+      data: {
+        status: "REJECTED",
+        points: 0,
+        participantId: null,
+        reviewNote: "The edition workbook was replaced, so this registration credit was removed.",
+        reviewedAt: new Date(),
+      },
+    });
     await tx.bingoEditionParticipant.deleteMany({ where: { editionId } });
     await tx.bingoEditionExpense.deleteMany({ where: { editionId } });
     await tx.bingoEditionIncome.deleteMany({ where: { editionId } });

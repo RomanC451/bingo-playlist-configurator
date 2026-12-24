@@ -1,11 +1,11 @@
 import { internalError } from "@/lib/api-errors";
-import { requireAuth } from "@/lib/api-auth";
+import { requireAmbassadorOrganizer } from "@/lib/ambassadors/organizer";
 import { prisma } from "@/lib/db";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, context: RouteContext) {
-  const { error } = await requireAuth();
+  const { error } = await requireAmbassadorOrganizer();
   if (error) return error;
 
   const { id } = await context.params;

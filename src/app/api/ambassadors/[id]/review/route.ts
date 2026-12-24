@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { internalError } from "@/lib/api-errors";
-import { requireAuth } from "@/lib/api-auth";
+import { requireAmbassadorOrganizer } from "@/lib/ambassadors/organizer";
 import { prisma } from "@/lib/db";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -12,7 +12,7 @@ const reviewSchema = z.object({
 });
 
 export async function POST(request: Request, context: RouteContext) {
-  const { session, error } = await requireAuth();
+  const { session, error } = await requireAmbassadorOrganizer();
   if (error) return error;
 
   const { id } = await context.params;
@@ -32,9 +32,6 @@ export async function POST(request: Request, context: RouteContext) {
       select: { id: true, status: true },
     });
     if (!ambassador) return internalError("Ambassador not found.", 404);
-    if (ambassador.status !== "PENDING") {
-      return internalError("This signup was already reviewed.", 409);
-    }
 
     await prisma.ambassador.update({
       where: { id },

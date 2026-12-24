@@ -360,6 +360,7 @@ model BingoEditionParticipant {
   cashAmount    Decimal? @db.Decimal(12, 2)
 
   edition BingoEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  ambassadorCredits AmbassadorAction[]
 
   @@index([editionId])
 }
@@ -452,6 +453,8 @@ model AmbassadorAction {
   proofUrl         String?
   proofImage       Bytes?
   proofMimeType    String?
+  proofHash        String?
+  participantId    String?                 @unique
   participantName  String?
   note             String?
   reviewNote       String?
@@ -459,11 +462,13 @@ model AmbassadorAction {
   reviewedAt       DateTime?
   reviewedByUserId String?
 
-  ambassador Ambassador   @relation(fields: [ambassadorId], references: [id], onDelete: Cascade)
-  edition    BingoEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
-  reviewedBy User?        @relation("AmbassadorActionReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  ambassador  Ambassador               @relation(fields: [ambassadorId], references: [id], onDelete: Cascade)
+  edition     BingoEdition             @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  participant BingoEditionParticipant? @relation(fields: [participantId], references: [id], onDelete: SetNull)
+  reviewedBy  User?                    @relation("AmbassadorActionReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
 
   @@index([ambassadorId])
   @@index([editionId, status])
+  @@index([ambassadorId, editionId, proofHash])
   @@index([reviewedByUserId])
 }

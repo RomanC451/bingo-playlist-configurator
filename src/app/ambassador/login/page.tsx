@@ -57,7 +57,10 @@ export default function AmbassadorLoginPage() {
           {pending ? "Signing in…" : "Sign in"}
         </Button>
       </form>
-      <p className="mt-6 text-center text-sm text-zinc-500">
+      <p className="mt-4 text-center text-sm text-zinc-500">
+        Forgot your password? Ask the organizing team to reset it, then change it from your ambassador page.
+      </p>
+      <p className="mt-4 text-center text-sm text-zinc-500">
         No account?{" "}
         <Link href="/ambassador/register" className="font-medium text-emerald-700 dark:text-emerald-400">
           Request access
