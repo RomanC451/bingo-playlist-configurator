@@ -144,17 +144,15 @@ export function AmbassadorDashboard() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-[28px] border border-[#e4d3b4] bg-[linear-gradient(180deg,#fff4c8_0%,#fffaf1_58%)] px-4 py-3 shadow-[0_18px_40px_rgba(28,25,20,0.08)] sm:flex sm:items-center sm:gap-5 sm:px-5">
+      <div className="rounded-[28px] border border-[#e4d3b4] bg-[linear-gradient(180deg,#fff4c8_0%,#fffaf1_58%)] px-4 py-4 shadow-[0_18px_40px_rgba(28,25,20,0.08)] sm:px-6 sm:py-5">
         <Image
           src={bingoBanner}
           alt={copy.bannerAlt}
-          className="mx-auto h-10 w-auto max-w-full object-contain sm:mx-0 sm:h-12"
+          className="mx-auto h-20 w-auto max-w-full object-contain sm:h-28"
           priority
         />
-        <div className="mt-2 sm:mt-0 sm:min-w-0 sm:flex-1">
-          <h1 className="min-w-0 text-lg font-semibold tracking-tight text-[#1d5fd0] sm:text-2xl">{copy.hello(ambassador.name)}</h1>
-        </div>
       </div>
+      <h1 className="px-1 text-xl font-semibold tracking-tight text-[#2ec4f0] sm:text-3xl">{copy.hello(ambassador.name)}</h1>
 
       {ambassador.status === "PENDING" && (
         <p className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm">{copy.pendingSignup}</p>
