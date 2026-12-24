@@ -26,6 +26,7 @@
     "@prisma/client": "^7.8.0",
     "@radix-ui/react-dialog": "^1.1.18",
     "@radix-ui/react-scroll-area": "^1.2.13",
+    "@radix-ui/react-select": "^2.5.1",
     "bcryptjs": "^3.0.3",
     "canvas-confetti": "^1.9.4",
     "dotenv": "^17.4.2",

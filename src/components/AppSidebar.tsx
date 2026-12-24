@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Wrench, X } from "lucide-react";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 import { TeamSwitcher } from "@/components/TeamSwitcher";
 import { SidebarTutorialMenu } from "@/components/tutorial/SidebarTutorialMenu";
 import { cn } from "@/lib/utils";
@@ -227,6 +228,7 @@ export function AppSidebar({
   onMobileClose,
 }: AppSidebarProps) {
   const pathname = usePathname();
+  const { copy } = useLocale();
   const { data: session } = useSession();
   const [canManageAmbassadors, setCanManageAmbassadors] = useState(false);
 
@@ -336,17 +338,18 @@ export function AppSidebar({
         <nav className={cn("flex-1 space-y-1 py-4", expanded ? "px-3" : "px-2")}>
           {navItems.filter((item) => item.href !== "/ambassadors" || canManageAmbassadors).map((item) => {
             const active = item.isActive(pathname);
+            const label = item.href === "/editions" ? copy.editions : item.label;
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={onMobileClose}
-                title={expanded ? undefined : item.label}
+                title={expanded ? undefined : label}
                 data-tutorial={item.label === "Bingo sessions" ? "nav-sessions" : undefined}
                 className={navItemClass(active, expanded)}
               >
                 {navIcon(item.label)}
-                {expanded && <span className="truncate">{item.label}</span>}
+                {expanded && <span className="truncate">{label}</span>}
               </Link>
             );
           })}
