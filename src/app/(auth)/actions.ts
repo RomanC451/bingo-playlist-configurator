@@ -16,12 +16,22 @@ const registerSchema = z.object({
   image: z.string().url().refine(isAllowedAvatarUrl, { message: "Invalid avatar" }),
 });
 
+const DEFAULT_POST_LOGIN_PATH = "/dashboard";
+
+function postLoginPath(callbackUrl: FormDataEntryValue | null) {
+  if (
+    typeof callbackUrl === "string" &&
+    callbackUrl.startsWith("/") &&
+    callbackUrl !== "/"
+  ) {
+    return callbackUrl;
+  }
+
+  return DEFAULT_POST_LOGIN_PATH;
+}
+
 export async function loginAction(formData: FormData) {
-  const callbackUrl = formData.get("callbackUrl");
-  const redirectTo =
-    typeof callbackUrl === "string" && callbackUrl.startsWith("/")
-      ? callbackUrl
-      : "/";
+  const redirectTo = postLoginPath(formData.get("callbackUrl"));
 
   try {
     await signIn("credentials", {
