@@ -91,7 +91,7 @@ test.describe("ambassadors", () => {
     await expect(ambassadorPage.getByText("Create an original post or story")).toBeVisible();
     await expect(ambassadorPage.getByRole("heading", { name: "Change password" })).toHaveCount(0);
     await expect(ambassadorPage.getByRole("link", { name: "Organizer sign in" })).toHaveCount(0);
-    await ambassadorPage.getByRole("button", { name: "Set code" }).first().click();
+    await ambassadorPage.getByRole("button", { name: "Create your ambassador code" }).click();
     const codeDialog = ambassadorPage.getByRole("dialog", { name: "Set your ambassador code" });
     await codeDialog.getByPlaceholder("YOURCODE").fill(code);
     await codeDialog.getByRole("button", { name: "Save code" }).click();

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import bingoBanner from "../../../public/bannner.png";
 import { useAmbassadorLanguage } from "@/components/ambassadors/AmbassadorLanguage";
 import { Button } from "@/components/ui/button";
@@ -218,51 +218,27 @@ export function AmbassadorDashboard() {
             <TaskRow
               title={copy.createCode}
               state={ambassador.code ? "done" : "todo"}
-              detail={ambassador.code ? copy.codeReady : copy.codeNeeded}
               lang={lang}
               onActivate={ambassador.code ? undefined : () => setCodeDialogOpen(true)}
-              action={
-                ambassador.code ? null : (
-                  <Button type="button" size="sm" className="min-h-11 !bg-[#d4146a] !text-white hover:!bg-[#b01058]" onClick={() => setCodeDialogOpen(true)}>
-                    {copy.setCode}
-                  </Button>
-                )
-              }
             />
             <TaskRow
               title={copy.shareTask}
               state={ambassador.code ? shareState : "locked"}
-              detail={ambassador.code ? copy.shareDetail : copy.shareLocked}
               lang={lang}
               onActivate={
                 ambassador.code && (shareState === "todo" || shareState === "rejected")
                   ? () => openActivity("SHARE_POST")
                   : undefined
               }
-              action={
-                ambassador.code && (shareState === "todo" || shareState === "rejected") ? (
-                  <Button type="button" size="sm" variant="outline" className="min-h-11 bg-[#fffaf1] text-[#1c1914]" onClick={() => openActivity("SHARE_POST")}>
-                    {copy.addShare}
-                  </Button>
-                ) : null
-              }
             />
             <TaskRow
               title={copy.originalTask}
               state={ambassador.code ? originalState : "locked"}
-              detail={ambassador.code ? copy.originalDetail : copy.originalLocked}
               lang={lang}
               onActivate={
                 ambassador.code && (originalState === "todo" || originalState === "rejected")
                   ? () => openActivity("OWN_POST")
                   : undefined
-              }
-              action={
-                ambassador.code && (originalState === "todo" || originalState === "rejected") ? (
-                  <Button type="button" size="sm" variant="outline" className="min-h-11 bg-[#fffaf1] text-[#1c1914]" onClick={() => openActivity("OWN_POST")}>
-                    {copy.addOriginal}
-                  </Button>
-                ) : null
               }
             />
           </ol>
@@ -548,43 +524,49 @@ function isSocialActionType(value: string): value is SocialActionType {
 function TaskRow({
   title,
   state,
-  detail,
   lang,
-  action,
   onActivate,
 }: {
   title: string;
   state: StarterTaskState | "locked";
-  detail: string;
   lang: AmbassadorLang;
-  action?: ReactNode;
   onActivate?: () => void;
 }) {
   const label = starterTaskLabel(state, lang);
   const done = state === "done";
-  return (
-    <li
-      className={`flex min-h-11 items-center justify-between gap-2 py-1.5 ${onActivate ? "cursor-pointer" : ""}`}
-      onClick={onActivate}
-    >
-      <div className="flex min-w-0 items-start gap-2">
+  const content = (
+    <>
+      <span className="flex min-w-0 items-center gap-2">
         <span
           aria-hidden="true"
-          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ${
+          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ${
             done ? "bg-[#d4146a] text-white" : "border border-black/20 text-[#5c564c]"
           }`}
         >
           {done ? "✓" : ""}
         </span>
-        <div className="min-w-0">
-          <p className="text-sm font-medium">{title}</p>
-          <p className="text-xs leading-snug text-[#3f3a33] sm:text-sm">{detail}</p>
-        </div>
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
-        <span className="text-sm text-[#3f3a33]">{label}</span>
-        {action}
-      </div>
+        <span className="min-w-0 text-sm font-medium">{title}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1 text-sm text-[#3f3a33]">
+        {label}
+        {onActivate ? <span aria-hidden="true">›</span> : null}
+      </span>
+    </>
+  );
+
+  return (
+    <li>
+      {onActivate ? (
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left"
+          onClick={onActivate}
+        >
+          {content}
+        </button>
+      ) : (
+        <div className="flex min-h-11 items-center justify-between gap-3 py-2">{content}</div>
+      )}
     </li>
   );
 }
