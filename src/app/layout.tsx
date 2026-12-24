@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { cookies } from "next/headers";
 import Script from "next/script";
+import { LocaleProvider } from "@/components/i18n/LocaleProvider";
 import { ThemeSync } from "@/components/theme/ThemeSync";
+import { LOCALE_COOKIE, parseLocale } from "@/lib/i18n/locale";
 import { THEME_COOKIE, parseTheme, themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
@@ -28,10 +30,11 @@ export default async function RootLayout({
 }>) {
   const cookieStore = await cookies();
   const theme = parseTheme(cookieStore.get(THEME_COOKIE)?.value);
+  const locale = parseLocale(cookieStore.get(LOCALE_COOKIE)?.value);
 
   return (
     <html
-      lang="en"
+      lang={locale}
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased${theme === "dark" ? " dark" : ""}`}
     >
@@ -40,7 +43,7 @@ export default async function RootLayout({
           {themeInitScript}
         </Script>
         <ThemeSync />
-        {children}
+        <LocaleProvider initialLocale={locale}>{children}</LocaleProvider>
       </body>
     </html>
   );

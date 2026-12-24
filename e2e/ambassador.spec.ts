@@ -164,14 +164,44 @@ test.describe("ambassadors", () => {
     await expect(ambassadorPage.getByRole("heading", { name: `Salut, ${name}` })).toBeVisible();
     await expect(ambassadorPage.getByRole("heading", { name: "Primii pași" })).toBeVisible();
     await expect(ambassadorPage.getByText("5 puncte", { exact: true })).toBeVisible();
+    await expect
+      .poll(async () => (await ambassadorContext.cookies()).find((cookie) => cookie.name === "app-locale")?.value)
+      .toBe("ro");
+    expect((await ambassadorContext.cookies()).some((cookie) => cookie.name === "ambassador-lang")).toBe(false);
     await ambassadorPage.getByRole("button", { name: "English" }).click();
     await expect(ambassadorPage.getByRole("heading", { name: `Hello, ${name}` })).toBeVisible();
+    await expect
+      .poll(async () => (await ambassadorContext.cookies()).find((cookie) => cookie.name === "app-locale")?.value)
+      .toBe("en");
 
     await ambassadorPage.getByRole("button", { name: "Sign out" }).click();
     await expect(ambassadorPage).toHaveURL(/\/ambassador\/login/, { timeout: 15000 });
 
     await ambassadorContext.close();
     await organizerContext.close();
+  });
+
+  test("remembers the language choice across ambassador pages and the organizer app", async ({
+    page,
+  }) => {
+    await page.goto("/ambassador/login");
+    await expect(page.getByRole("heading", { name: "Ambassador sign in" })).toBeVisible();
+    await page.getByRole("button", { name: "Română" }).click();
+    await expect(page.getByRole("heading", { name: "Autentificare ambasador" })).toBeVisible();
+
+    await signInOrganizer(page);
+    await page.goto("/editions");
+    await expect(page.getByRole("heading", { name: "Ediții" })).toBeVisible({ timeout: 15000 });
+    await page.getByRole("button", { name: "English" }).click();
+    await expect(page.getByRole("heading", { name: "Editions" })).toBeVisible();
+
+    await page.goto("/ambassador/login");
+    await expect(page.getByRole("heading", { name: "Ambassador sign in" })).toBeVisible();
+    await page.getByRole("button", { name: "Română" }).click();
+    await expect(page.getByRole("heading", { name: "Autentificare ambasador" })).toBeVisible();
+
+    await page.goto("/editions");
+    await expect(page.getByRole("heading", { name: "Ediții" })).toBeVisible({ timeout: 15000 });
   });
 
   test("rejects a bad ambassador password and keeps organizer pages closed", async ({ page }) => {

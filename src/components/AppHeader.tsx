@@ -1,6 +1,6 @@
 "use client";
 
-import { EditionLanguageSwitch } from "@/components/editions/EditionLanguageSwitch";
+import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 interface AppHeaderProps {
@@ -24,7 +24,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
         <span className="min-w-0 truncate font-semibold text-emerald-600 lg:hidden">Bingo Playlist Configurator</span>
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <ThemeToggle />
-          <EditionLanguageSwitch />
+          <LanguageSwitch />
         </div>
       </div>
     </header>
