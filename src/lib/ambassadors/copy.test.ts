@@ -22,7 +22,8 @@ describe("ambassador copy", () => {
   it("formats Romanian points with the right ending", () => {
     assert.equal(formatAmbassadorPoints(1, "ro"), "1 punct");
     assert.equal(formatAmbassadorPoints(5, "ro"), "5 puncte");
-    assert.equal(formatAmbassadorPoints(20, "ro"), "20 de puncte");
+    assert.equal(formatAmbassadorPoints(20, "ro"), "20 puncte");
+    assert.equal(formatAmbassadorPoints(0, "ro"), "0 puncte");
     assert.equal(formatAmbassadorPoints(0, "en"), "0 points");
   });
 

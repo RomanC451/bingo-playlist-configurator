@@ -297,8 +297,6 @@ export type AmbassadorCopy = (typeof ambassadorCopy)[Locale];
 export function formatAmbassadorPoints(points: number, lang: Locale): string {
   if (lang === "en") return `${points} ${points === 1 ? "point" : "points"}`;
   if (points === 1) return "1 punct";
-  const mod = Math.abs(points) % 100;
-  if (points === 0 || mod === 0 || mod >= 20) return `${points} de puncte`;
   return `${points} puncte`;
 }
 
