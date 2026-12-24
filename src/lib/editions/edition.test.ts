@@ -221,6 +221,52 @@ describe("edition workbook import", () => {
     assert.equal(workbook.sponsorships.length, 2);
   });
 
+  it("rejects a file that is not a workbook", () => {
+    const parsed = parseEditionWorkbook(new Uint8Array([1, 2, 3, 4]));
+    assert.equal(parsed.problems[0]?.message, "The file is not a readable Excel workbook.");
+  });
+
+  it("reports a missing sheet and invalid participant fields", () => {
+    const missing = parseEditionWorkbook(
+      zipStore({
+        "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Participanti" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+        "xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+        "xl/worksheets/sheet1.xml": sheetXml([headerRow(PARTICIPANT_HEADERS)]),
+      }),
+    );
+    assert.equal(
+      missing.problems.some((problem) => problem.sheet === "Cheltuieli"),
+      true,
+    );
+
+    const invalid = parseEditionWorkbook(
+      zipStore({
+        "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Participanti" sheetId="1" r:id="rId1"/><sheet name="Cheltuieli" sheetId="2" r:id="rId2"/><sheet name="Venituri" sheetId="3" r:id="rId3"/><sheet name="Sponsorizari" sheetId="4" r:id="rId4"/></sheets></workbook>`,
+        "xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/></Relationships>`,
+        "xl/worksheets/sheet1.xml": sheetXml([
+          headerRow(PARTICIPANT_HEADERS),
+          `<row r="2">${inlineCell(2, 1, "Bad Phone")}${inlineCell(2, 2, "123")}${numberCell(2, 4, 0)}</row>`,
+          `<row r="3">${inlineCell(3, 1, "Formula Cash")}${inlineCell(3, 2, "0728158900")}${numberCell(3, 4, 1)}<c r="M3"><f>SUM(A1)</f><v>10</v></c></row>`,
+        ]),
+        "xl/worksheets/sheet2.xml": sheetXml([headerRow(["nume", "suma"])]),
+        "xl/worksheets/sheet3.xml": sheetXml([headerRow(["nume", "op", "cash", "total"])]),
+        "xl/worksheets/sheet4.xml": sheetXml([headerRow(["nume", "suma"])]),
+      }),
+    );
+    assert.equal(
+      invalid.problems.some((problem) => problem.message === "Telefon must be a 10-digit string."),
+      true,
+    );
+    assert.equal(
+      invalid.problems.some((problem) => problem.message === "Nr.pers. must be a whole number of at least 1."),
+      true,
+    );
+    assert.equal(
+      invalid.problems.some((problem) => problem.message === "Cash is a formula."),
+      true,
+    );
+  });
+
   it("counts form respondents and lists first-time names once", () => {
     const summary = buildImportSummary(
       ["Burtan Cristina", "Ciobanu Maria", "Ciobanu Maria", "  liliana   palihovici "],

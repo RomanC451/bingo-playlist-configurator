@@ -24,7 +24,11 @@ export async function seedE2eUser() {
     },
   });
 
-  await ensurePersonalTeam(user.id);
+  const teamId = await ensurePersonalTeam(user.id);
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { activeTeamId: teamId },
+  });
 }
 
 export async function cleanupE2eUser() {
@@ -100,10 +104,32 @@ export async function seedE2ePlaybackSession() {
     },
     select: {
       id: true,
+      name: true,
       trackClips: {
         orderBy: { position: "asc" },
         select: { id: true, trackName: true },
       },
+    },
+  });
+}
+
+export async function enableE2eShareLinks(sessionId: string) {
+  return prisma.bingoSession.update({
+    where: { id: sessionId },
+    data: {
+      guessShareEnabled: true,
+      guessShareToken: `e2e-guess-${sessionId}`,
+      reviewShareEnabled: true,
+      reviewShareToken: `e2e-review-${sessionId}`,
+      playbackShareEnabled: true,
+      playbackShareToken: `e2e-play-${sessionId}`,
+    },
+    select: {
+      id: true,
+      name: true,
+      guessShareToken: true,
+      reviewShareToken: true,
+      playbackShareToken: true,
     },
   });
 }
