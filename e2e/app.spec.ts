@@ -73,10 +73,13 @@ test.describe("signed-in app", () => {
 
     await signIn(page);
     await page.goto("/editions");
-    await page.getByPlaceholder("Ediția 1").fill(editionName);
     await page.getByRole("button", { name: "Create edition" }).click();
+    const createDialog = page.getByRole("dialog", { name: "New edition" });
+    await createDialog.getByPlaceholder("Ediția 1").fill(editionName);
+    await createDialog.getByLabel("Event date").fill("2026-12-24");
+    await createDialog.getByRole("button", { name: "Create edition" }).click();
     await expect(page).toHaveURL(/\/editions\//, { timeout: 15000 });
-    await expect(page.getByText(editionName)).toBeVisible();
+    await expect(page.getByRole("heading", { name: editionName })).toBeVisible();
 
     await page.goto("/sessions");
     await expect(page.getByText("E2E Playback")).toBeVisible();
