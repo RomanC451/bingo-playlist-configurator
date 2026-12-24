@@ -4,9 +4,20 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import bingoBanner from "../../../public/bannner.png";
+import { useAmbassadorLanguage } from "@/components/ambassadors/AmbassadorLanguage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { errorMessageFromBody } from "@/lib/api-errors";
+import {
+  ambassadorActionLabel,
+  ambassadorLevelName,
+  ambassadorReward,
+  formatAmbassadorPoints,
+  starterTaskLabel,
+  translateAmbassadorError,
+  type AmbassadorCopy,
+  type AmbassadorLang,
+} from "@/lib/ambassadors/copy";
 import {
   AMBASSADOR_ACTION_LABELS,
   AMBASSADOR_LEVELS,
@@ -48,23 +59,11 @@ type Dashboard = {
   }[];
 };
 
-const LEVEL_LABELS: Record<string, string> = {
-  Susținător: "Supporter",
-  Promotor: "Promoter",
-  Ambasador: "Ambassador",
-};
-
-const TASK_STATE_LABEL: Record<StarterTaskState, string> = {
-  todo: "To do",
-  waiting: "Waiting",
-  done: "Done",
-  rejected: "Try again",
-};
-
 const LEVEL_STOPS = [...AMBASSADOR_LEVELS].sort((a, b) => a.minPoints - b.minPoints);
 
 export function AmbassadorDashboard() {
   const router = useRouter();
+  const { lang, copy } = useAmbassadorLanguage();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -124,18 +123,19 @@ export function AmbassadorDashboard() {
   }, [copied]);
 
   if (!dashboard) {
-    return <p className="text-sm text-[#5c564c]">{error ?? "Loading your score…"}</p>;
+    return <p className="text-sm text-[#5c564c]">{error ? translateAmbassadorError(error, lang) : copy.loading}</p>;
   }
 
   const { ambassador } = dashboard;
   const shareState = socialTaskState(dashboard.actions, SHARE_TASK_TYPES);
   const originalState = socialTaskState(dashboard.actions, ORIGINAL_TASK_TYPES);
   const approved = ambassador.status === "APPROVED";
-  const currentLevelName = dashboard.level ? levelLabel(dashboard.level.name) : null;
-  const nextLevelName = dashboard.nextLevel ? levelLabel(dashboard.nextLevel.name) : null;
+  const currentLevelName = dashboard.level ? ambassadorLevelName(dashboard.level.name, lang) : null;
+  const nextLevelName = dashboard.nextLevel ? ambassadorLevelName(dashboard.nextLevel.name, lang) : null;
   const tasksDone = [Boolean(ambassador.code), shareState === "done", originalState === "done"].filter(Boolean).length;
   const gettingStartedComplete = tasksDone === 3;
   const showGettingStarted = !gettingStartedComplete || gettingStartedOpen;
+  const rewardItems = dashboard.nextLevel?.rewards ?? dashboard.level?.rewards ?? LEVEL_STOPS[0].rewards;
 
   return (
     <div className="space-y-4">
@@ -143,30 +143,31 @@ export function AmbassadorDashboard() {
         <div className="px-4 pt-3">
           <Image
             src={bingoBanner}
-            alt="Bingo Muzical event banner"
+            alt={copy.bannerAlt}
             className="mx-auto h-12 w-auto max-w-full object-contain sm:h-20"
             priority
           />
         </div>
         <div className="flex items-start justify-between gap-4 px-5 py-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#d4146a]">Ambassador desk</p>
-            <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-3xl">Hello, {ambassador.name}</h1>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#d4146a]">{copy.desk}</p>
+            <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-3xl">{copy.hello(ambassador.name)}</h1>
           </div>
           <Button type="button" variant="outline" className="min-h-11 shrink-0 whitespace-nowrap bg-[#fffaf1] text-[#1c1914]" onClick={() => void signOut()}>
-            Sign out
+            {copy.signOut}
           </Button>
         </div>
       </div>
 
       {ambassador.status === "PENDING" && (
-        <p className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm">
-          Your signup is waiting for the organizing team to confirm it. After that you can create your code, share a post or story, and create an original post or story.
-        </p>
+        <p className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm">{copy.pendingSignup}</p>
       )}
       {ambassador.status === "REJECTED" && (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <p>Your signup was not confirmed.{ambassador.reviewNote ? ` ${ambassador.reviewNote}` : ""}</p>
+          <p>
+            {copy.rejectedSignup}
+            {ambassador.reviewNote ? ` ${ambassador.reviewNote}` : ""}
+          </p>
           <Button
             type="button"
             className="mt-3"
@@ -191,7 +192,7 @@ export function AmbassadorDashboard() {
               })();
             }}
           >
-            Request access again
+            {copy.requestAgain}
           </Button>
         </div>
       )}
@@ -199,42 +200,40 @@ export function AmbassadorDashboard() {
       {approved && (
         <section aria-labelledby="getting-started" className="rounded-[24px] border border-[#e4d3b4] bg-[#fffaf1] px-4 py-2">
           <div className="flex items-center justify-between gap-3">
-            <h2 id="getting-started" className="text-sm font-semibold">Getting started</h2>
+            <h2 id="getting-started" className="text-sm font-semibold">{copy.gettingStarted}</h2>
             {gettingStartedComplete ? (
               <button
                 type="button"
                 className="min-h-11 text-sm font-medium text-[#3f3a33]"
                 onClick={() => setGettingStartedOpen((open) => !open)}
               >
-                {gettingStartedOpen ? "Hide" : "3 of 3 done"}
+                {gettingStartedOpen ? copy.hide : copy.tasksDone(3)}
               </button>
             ) : (
-              <p className="text-sm text-[#3f3a33]">{tasksDone} of 3 done</p>
+              <p className="text-sm text-[#3f3a33]">{copy.tasksDone(tasksDone)}</p>
             )}
           </div>
           {showGettingStarted && (
           <ol className="mt-1 divide-y divide-black/5">
             <TaskRow
-              title="Create your ambassador code"
+              title={copy.createCode}
               state={ambassador.code ? "done" : "todo"}
-              detail={ambassador.code ? "Your code is ready to share." : "Participants use this code when they register."}
+              detail={ambassador.code ? copy.codeReady : copy.codeNeeded}
+              lang={lang}
               onActivate={ambassador.code ? undefined : () => setCodeDialogOpen(true)}
               action={
                 ambassador.code ? null : (
                   <Button type="button" size="sm" className="min-h-11 !bg-[#d4146a] !text-white hover:!bg-[#b01058]" onClick={() => setCodeDialogOpen(true)}>
-                    Set code
+                    {copy.setCode}
                   </Button>
                 )
               }
             />
             <TaskRow
-              title="Share a post or story"
+              title={copy.shareTask}
               state={ambassador.code ? shareState : "locked"}
-              detail={
-                ambassador.code
-                  ? "Share an official post or story, then send a screenshot."
-                  : "Set your code first. Then you can log a share."
-              }
+              detail={ambassador.code ? copy.shareDetail : copy.shareLocked}
+              lang={lang}
               onActivate={
                 ambassador.code && (shareState === "todo" || shareState === "rejected")
                   ? () => openActivity("SHARE_POST")
@@ -243,19 +242,16 @@ export function AmbassadorDashboard() {
               action={
                 ambassador.code && (shareState === "todo" || shareState === "rejected") ? (
                   <Button type="button" size="sm" variant="outline" className="min-h-11 bg-[#fffaf1] text-[#1c1914]" onClick={() => openActivity("SHARE_POST")}>
-                    Add a share
+                    {copy.addShare}
                   </Button>
                 ) : null
               }
             />
             <TaskRow
-              title="Create an original post or story"
+              title={copy.originalTask}
               state={ambassador.code ? originalState : "locked"}
-              detail={
-                ambassador.code
-                  ? "Post something original about the event and mention the organizer."
-                  : "Set your code first. Then you can log an original post."
-              }
+              detail={ambassador.code ? copy.originalDetail : copy.originalLocked}
+              lang={lang}
               onActivate={
                 ambassador.code && (originalState === "todo" || originalState === "rejected")
                   ? () => openActivity("OWN_POST")
@@ -264,7 +260,7 @@ export function AmbassadorDashboard() {
               action={
                 ambassador.code && (originalState === "todo" || originalState === "rejected") ? (
                   <Button type="button" size="sm" variant="outline" className="min-h-11 bg-[#fffaf1] text-[#1c1914]" onClick={() => openActivity("OWN_POST")}>
-                    Add an original post
+                    {copy.addOriginal}
                   </Button>
                 ) : null
               }
@@ -279,20 +275,20 @@ export function AmbassadorDashboard() {
           <div className="h-1.5 bg-[linear-gradient(90deg,#ff4fa3,#ffe14a,#2ec4f0)]" />
           <div className="grid gap-4 p-4 sm:grid-cols-[1.2fr_0.8fr] sm:items-end sm:p-5">
             <div>
-              <p className="text-sm font-medium text-[#ffe14a]">Current score</p>
-              <p className="mt-1 text-4xl font-semibold tracking-tight sm:text-6xl">{dashboard.points} points</p>
+              <p className="text-sm font-medium text-[#ffe14a]">{copy.currentScore}</p>
+              <p className="mt-1 text-4xl font-semibold tracking-tight sm:text-6xl">{formatAmbassadorPoints(dashboard.points, lang)}</p>
               {dashboard.pendingPoints > 0 && (
-                <p className="mt-2 text-sm text-white/85">{dashboard.pendingPoints} points waiting for review</p>
+                <p className="mt-2 text-sm text-white/85">{copy.waitingReview(formatAmbassadorPoints(dashboard.pendingPoints, lang))}</p>
               )}
               <p className="mt-2 text-sm text-white/90">
-                {currentLevelName ? `You are ${levelArticle(currentLevelName)} ${currentLevelName}.` : "No reward level yet."}
+                {currentLevelName ? copy.youAre(currentLevelName) : copy.noLevel}
                 {nextLevelName && dashboard.nextLevel
-                  ? ` ${dashboard.nextLevel.minPoints - dashboard.points} points to ${nextLevelName}.`
-                  : " Top level reached."}
+                  ? ` ${copy.pointsTo(formatAmbassadorPoints(dashboard.nextLevel.minPoints - dashboard.points, lang), nextLevelName)}`
+                  : ` ${copy.topLevel}`}
               </p>
             </div>
             <div className="rounded-2xl bg-white/10 px-4 py-3">
-              <p className="text-xs uppercase tracking-[0.18em] text-[#7ee0ff]">Your code</p>
+              <p className="text-xs uppercase tracking-[0.18em] text-[#7ee0ff]">{copy.yourCode}</p>
               {ambassador.code ? (
                 <div className="mt-2">
                   <p className="break-all font-mono text-xl font-semibold tracking-[0.08em] sm:text-2xl sm:tracking-[0.12em]">{ambassador.code}</p>
@@ -311,15 +307,15 @@ export function AmbassadorDashboard() {
                         })();
                       }}
                     >
-                      {copied ? "Copied" : "Copy"}
+                      {copied ? copy.copied : copy.copy}
                     </Button>
                     <Button type="button" variant="secondary" className="min-h-11 bg-[#f3ead8] text-[#1c1914]" onClick={() => setCodeDialogOpen(true)}>
-                      Change code
+                      {copy.changeCode}
                     </Button>
                   </div>
                 </div>
               ) : (
-                <p className="mt-2 text-sm text-white/85">Your code will show here after you set it.</p>
+                <p className="mt-2 text-sm text-white/85">{copy.codeLater}</p>
               )}
             </div>
           </div>
@@ -334,30 +330,30 @@ export function AmbassadorDashboard() {
                     <div className="mb-1 h-1.5 overflow-hidden rounded-full bg-black/20">
                       <div className="h-full rounded-full bg-[#ff4fa3]" style={{ width: `${fill}%` }} />
                     </div>
-                    <p className="font-semibold">{levelLabel(level.name)}</p>
-                    <p className={reached ? "text-[#141414]/80" : "text-white/80"}>{level.minPoints} points</p>
+                    <p className="font-semibold">{ambassadorLevelName(level.name, lang)}</p>
+                    <p className={reached ? "text-[#141414]/80" : "text-white/80"}>{formatAmbassadorPoints(level.minPoints, lang)}</p>
                   </li>
                 );
               })}
             </ol>
             <div className="mt-3 rounded-2xl bg-white/10 px-3 py-2">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#7ee0ff]">
-                {dashboard.nextLevel ? `Next reward: ${nextLevelName}` : "Rewards unlocked"}
+                {dashboard.nextLevel && nextLevelName ? copy.nextReward(nextLevelName) : copy.rewardsUnlocked}
               </p>
               <p className="mt-1 text-sm text-white/90">
-                {(dashboard.nextLevel?.rewards ?? dashboard.level?.rewards ?? LEVEL_STOPS[0].rewards).join(" · ")}
+                {rewardItems.map((reward) => ambassadorReward(reward, lang)).join(" · ")}
               </p>
             </div>
           </div>
         </section>
       )}
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-600">{translateAmbassadorError(error, lang)}</p>}
 
       {approved && (
         <section aria-labelledby="activity-history">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h2 id="activity-history" className="text-lg font-semibold tracking-tight">Activity history</h2>
+            <h2 id="activity-history" className="text-lg font-semibold tracking-tight">{copy.history}</h2>
             <Button
               type="button"
               className="min-h-11 w-full !bg-[#d4146a] text-base !text-white hover:!bg-[#b01058] sm:w-auto sm:px-6"
@@ -369,18 +365,18 @@ export function AmbassadorDashboard() {
                 openActivity("SHARE_POST");
               }}
             >
-              Add an activity
+              {copy.addActivity}
             </Button>
           </div>
           {dashboard.actions.length === 0 ? (
             <p className="mt-2 text-sm text-[#3f3a33]">
-              {ambassador.code
-                ? "Nothing submitted yet. Use Add an activity to log a share or an original post."
-                : "Activity will show up here after you set a code and submit one."}
+              {ambassador.code ? copy.emptyHistory : copy.emptyHistoryNoCode}
             </p>
           ) : (
             <ol className="mt-3 space-y-3">
-              {dashboard.actions.map((action) => (
+              {dashboard.actions.map((action) => {
+                const label = ambassadorActionLabel(action.type, lang, action.label);
+                return (
                 <li key={action.id} className="flex gap-3 rounded-[22px] border border-[#e4d3b4] bg-[#fffaf1] p-3">
                   {action.hasProof ? (
                     <button
@@ -389,14 +385,14 @@ export function AmbassadorDashboard() {
                       onClick={() =>
                         setProofPreview({
                           src: `/api/ambassador/actions/${action.id}/proof`,
-                          label: action.label,
+                          label,
                         })
                       }
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={`/api/ambassador/actions/${action.id}/proof`}
-                        alt={`Screenshot of ${action.label}`}
+                        alt={copy.screenshotOf(label)}
                         className="h-full w-full object-cover"
                       />
                     </button>
@@ -404,32 +400,32 @@ export function AmbassadorDashboard() {
                     <div
                       className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-black/10 bg-[#efe4cf] text-[#5c564c]"
                       role="img"
-                      aria-label="Participant"
+                      aria-label={copy.participant}
                     >
                       <PersonIcon />
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-3">
-                      <p className="font-medium">{action.label}</p>
-                      <StatusPill status={action.status} points={action.points || pointsForStoredAction(action.type)} />
+                      <p className="font-medium">{label}</p>
+                      <StatusPill status={action.status} points={action.points || pointsForStoredAction(action.type)} copy={copy} lang={lang} />
                     </div>
                     {action.participantName && <p className="text-sm text-[#3f3a33]">{action.participantName}</p>}
-                    {action.note && <p className="mt-1 text-sm text-[#1c1914]">Note: {action.note}</p>}
-                    <p className="mt-1 text-sm text-[#3f3a33]">{formatActionDate(action.createdAt)}</p>
+                    {action.note && <p className="mt-1 text-sm text-[#1c1914]">{copy.note} {action.note}</p>}
+                    <p className="mt-1 text-sm text-[#3f3a33]">{formatActionDate(action.createdAt, lang)}</p>
                     {action.id === freshActionId && (
-                      <p role="status" className="mt-1 text-sm font-medium text-[#145c32]">Submitted for review.</p>
+                      <p role="status" className="mt-1 text-sm font-medium text-[#145c32]">{copy.submitted}</p>
                     )}
                     {action.proofUrl && (
                       <a href={action.proofUrl} className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-[#b01058]" target="_blank" rel="noreferrer">
-                        Open post
+                        {copy.openPost}
                       </a>
                     )}
                     {action.status === "REJECTED" && (
                       <div className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">
-                        <p>{action.reviewNote || "This activity was not approved."}</p>
+                        <p>{action.reviewNote || copy.notApproved}</p>
                         {wasResubmitted(dashboard.actions, action) ? (
-                          <p className="mt-2 font-medium text-[#145c32]">Resubmitted</p>
+                          <p className="mt-2 font-medium text-[#145c32]">{copy.resubmitted}</p>
                         ) : isSocialActionType(action.type) ? (
                           <Button
                             type="button"
@@ -438,7 +434,7 @@ export function AmbassadorDashboard() {
                             className="mt-2 min-h-11 bg-[#fffaf1] text-[#1c1914]"
                             onClick={() => openActivity(action.type as SocialActionType)}
                           >
-                            Submit again
+                            {copy.submitAgain}
                           </Button>
                         ) : null}
                       </div>
@@ -448,7 +444,8 @@ export function AmbassadorDashboard() {
                     )}
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ol>
           )}
         </section>
@@ -461,7 +458,7 @@ export function AmbassadorDashboard() {
         setSaving={setSaving}
         onClose={() => setActivityDialogOpen(false)}
         onSubmitted={async () => {
-          setToast("Activity submitted for review.");
+          setToast(copy.activitySubmitted);
           const response = await fetch("/api/ambassador/me");
           const body = await readJsonResponse<Dashboard & { error?: string }>(response);
           if (response.ok) {
@@ -491,14 +488,14 @@ export function AmbassadorDashboard() {
             });
             const body = await readJsonResponse<{ error?: string }>(response);
             if (!response.ok) {
-              return errorMessageFromBody(body, "Could not save the code.");
+              return translateAmbassadorError(errorMessageFromBody(body, copy.saveCodeFailed), lang);
             }
             setCodeDialogOpen(false);
-            setToast(ambassador.code ? "Ambassador code updated." : "Ambassador code saved.");
+            setToast(ambassador.code ? copy.codeUpdated : copy.codeSaved);
             await load();
             return null;
           } catch {
-            return "Could not save the code.";
+            return copy.saveCodeFailed;
           } finally {
             setSaving(false);
           }
@@ -515,14 +512,6 @@ export function AmbassadorDashboard() {
       )}
     </div>
   );
-}
-
-function levelLabel(name: string) {
-  return LEVEL_LABELS[name] ?? name;
-}
-
-function levelArticle(name: string) {
-  return /^[aeiou]/i.test(name) ? "an" : "a";
 }
 
 function wasResubmitted(
@@ -560,16 +549,18 @@ function TaskRow({
   title,
   state,
   detail,
+  lang,
   action,
   onActivate,
 }: {
   title: string;
   state: StarterTaskState | "locked";
   detail: string;
+  lang: AmbassadorLang;
   action?: ReactNode;
   onActivate?: () => void;
 }) {
-  const label = state === "locked" ? "Locked" : TASK_STATE_LABEL[state];
+  const label = starterTaskLabel(state, lang);
   const done = state === "done";
   return (
     <li
@@ -598,9 +589,23 @@ function TaskRow({
   );
 }
 
-function StatusPill({ status, points }: { status: string; points: number }) {
+function StatusPill({
+  status,
+  points,
+  copy,
+  lang,
+}: {
+  status: string;
+  points: number;
+  copy: AmbassadorCopy;
+  lang: AmbassadorLang;
+}) {
   const label =
-    status === "APPROVED" ? `Approved · ${points} points` : status === "PENDING" ? `Waiting · ${points} points` : "Rejected";
+    status === "APPROVED"
+      ? `${copy.approved} · ${formatAmbassadorPoints(points, lang)}`
+      : status === "PENDING"
+        ? `${copy.waiting} · ${formatAmbassadorPoints(points, lang)}`
+        : copy.rejected;
   const tone =
     status === "APPROVED"
       ? "bg-[#e7f6ec] text-[#145c32]"
@@ -610,8 +615,8 @@ function StatusPill({ status, points }: { status: string; points: number }) {
   return <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${tone}`}>{label}</span>;
 }
 
-function formatActionDate(value: string) {
-  return new Intl.DateTimeFormat("en", { day: "numeric", month: "short" }).format(new Date(value));
+function formatActionDate(value: string, lang: AmbassadorLang) {
+  return new Intl.DateTimeFormat(lang === "ro" ? "ro" : "en", { day: "numeric", month: "short" }).format(new Date(value));
 }
 
 function PersonIcon() {
@@ -677,6 +682,7 @@ function AddActivityDialog({
   onClose: () => void;
   onSubmitted: () => Promise<void>;
 }) {
+  const { lang, copy } = useAmbassadorLanguage();
   const titleId = useId();
   const panelRef = useRef<HTMLFormElement>(null);
   const previewUrlRef = useRef<string | null>(null);
@@ -716,7 +722,7 @@ function AddActivityDialog({
   async function submitAction(event: React.FormEvent) {
     event.preventDefault();
     if (!proof) {
-      setScreenshotError("Choose a screenshot of the action.");
+      setScreenshotError(copy.chooseScreenshotError);
       return;
     }
     setSaving(true);
@@ -730,13 +736,13 @@ function AddActivityDialog({
       const response = await fetch("/api/ambassador/actions", { method: "POST", body: form });
       const body = await readJsonResponse<{ error?: string }>(response);
       if (!response.ok) {
-        setError(errorMessageFromBody(body, "Could not save the action."));
+        setError(translateAmbassadorError(errorMessageFromBody(body, copy.saveActionFailed), lang));
         return;
       }
       onClose();
       await onSubmitted();
     } catch {
-      setError("Could not save the action.");
+      setError(copy.saveActionFailed);
     } finally {
       setSaving(false);
     }
@@ -746,7 +752,7 @@ function AddActivityDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="presentation">
       <button
         type="button"
-        aria-label="Close dialog"
+        aria-label={copy.closeDialog}
         className="absolute inset-0 bg-black/50"
         disabled={saving}
         onClick={onClose}
@@ -759,12 +765,10 @@ function AddActivityDialog({
         className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[24px] border border-black/10 bg-[#fffaf1] p-5 shadow-xl"
         onSubmit={(event) => void submitAction(event)}
       >
-        <h2 id={titleId} className="text-lg font-semibold">Add an activity</h2>
-        <p className="mt-2 text-sm text-[#3f3a33]">
-          Shares must be public. Your own posts must describe the event correctly and mention the organizer.
-        </p>
+        <h2 id={titleId} className="text-lg font-semibold">{copy.addActivity}</h2>
+        <p className="mt-2 text-sm text-[#3f3a33]">{copy.activityHelp}</p>
         <label className="mt-4 block text-sm font-medium">
-          Activity <span className="font-normal text-[#3f3a33]">(required)</span>
+          {copy.activity} <span className="font-normal text-[#3f3a33]">{copy.required}</span>
           <select
             value={type}
             onChange={(event) => setType(event.target.value as SocialActionType)}
@@ -772,22 +776,22 @@ function AddActivityDialog({
           >
             {SOCIAL_ACTION_TYPES.map((actionType) => (
               <option key={actionType} value={actionType}>
-                {AMBASSADOR_ACTION_LABELS[actionType]} · {pointsForAction(actionType)} points
+                {ambassadorActionLabel(actionType, lang, AMBASSADOR_ACTION_LABELS[actionType])} · {formatAmbassadorPoints(pointsForAction(actionType), lang)}
               </option>
             ))}
           </select>
         </label>
         <div className="mt-4">
           <p className="text-sm font-medium">
-            Screenshot <span className="font-normal text-[#3f3a33]">(required)</span>
+            {copy.screenshot} <span className="font-normal text-[#3f3a33]">{copy.required}</span>
           </p>
           <label className={`mt-1 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed bg-white px-4 py-5 text-center focus-within:ring-2 focus-within:ring-[#d4146a] ${screenshotError ? "border-red-500" : "border-[#d4146a]/50"}`}>
-            <span className="text-sm font-medium text-[#d4146a]">Choose a screenshot</span>
-            <span className="mt-1 text-sm text-[#3f3a33]">JPEG, PNG, WebP, or GIF</span>
+            <span className="text-sm font-medium text-[#d4146a]">{copy.chooseScreenshot}</span>
+            <span className="mt-1 text-sm text-[#3f3a33]">{copy.screenshotTypes}</span>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
-              aria-label="Screenshot"
+              aria-label={copy.screenshot}
               className="sr-only"
               onChange={(event) => chooseProof(event.target.files?.[0] ?? null)}
             />
@@ -795,27 +799,27 @@ function AddActivityDialog({
           {previewUrl && (
             <div className="mt-3 overflow-hidden rounded-2xl border border-black/10 bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={previewUrl} alt="Selected screenshot preview" className="max-h-40 w-full object-contain" />
+              <img src={previewUrl} alt={copy.screenshotPreview} className="max-h-40 w-full object-contain" />
               <p className="truncate px-3 py-2 text-sm text-[#3f3a33]">{proof?.name}</p>
             </div>
           )}
           {screenshotError && <p className="mt-2 text-sm text-red-600">{screenshotError}</p>}
         </div>
         <label className="mt-4 block text-sm font-medium">
-          Link to the post <span className="font-normal text-[#3f3a33]">(optional)</span>
+          {copy.postLink} <span className="font-normal text-[#3f3a33]">{copy.optional}</span>
           <Input className="mt-1 min-h-11 bg-white text-[#1c1914]" value={proofUrl} onChange={(event) => setProofUrl(event.target.value)} placeholder="https://" />
         </label>
         <label className="mt-4 block text-sm font-medium">
-          Note <span className="font-normal text-[#3f3a33]">(optional)</span>
+          {copy.noteField} <span className="font-normal text-[#3f3a33]">{copy.optional}</span>
           <Input className="mt-1 min-h-11 bg-white text-[#1c1914]" value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} />
         </label>
         {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
         <div className="mt-4 flex justify-end gap-2">
           <Button type="button" variant="outline" className="min-h-11 bg-[#fffaf1] text-[#1c1914]" disabled={saving} onClick={onClose}>
-            Cancel
+            {copy.cancel}
           </Button>
           <Button type="submit" disabled={saving} className="min-h-11 !bg-[#d4146a] !text-white hover:!bg-[#b01058]">
-            {saving ? "Saving…" : "Submit for review"}
+            {saving ? copy.saving : copy.submitReview}
           </Button>
         </div>
       </form>
@@ -834,6 +838,7 @@ function CodeDialog({
   onClose: () => void;
   onSave: (code: string) => Promise<string | null>;
 }) {
+  const { copy } = useAmbassadorLanguage();
   const titleId = useId();
   const panelRef = useRef<HTMLFormElement>(null);
   const [code, setCode] = useState(currentCode ?? "");
@@ -853,7 +858,7 @@ function CodeDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="presentation">
       <button
         type="button"
-        aria-label="Close dialog"
+        aria-label={copy.closeDialog}
         className="absolute inset-0 bg-black/50"
         disabled={saving}
         onClick={onClose}
@@ -869,7 +874,7 @@ function CodeDialog({
           void (async () => {
             const normalized = normalizeAmbassadorCode(code);
             if (!isValidAmbassadorCode(normalized)) {
-              setError("Use 3 to 20 letters or numbers.");
+              setError(copy.invalidCode);
               return;
             }
             const message = await onSave(normalized);
@@ -882,14 +887,14 @@ function CodeDialog({
         }}
       >
         <h2 id={titleId} className="text-lg font-semibold">
-          {currentCode ? "Change your ambassador code" : "Set your ambassador code"}
+          {currentCode ? copy.changeCodeTitle : copy.setCodeTitle}
         </h2>
         <p className="mt-2 text-sm text-[#3f3a33]">
-          Participants enter this code when they register. Use 3 to 20 letters or numbers.
-          {currentCode ? " A new code replaces the current one for later registrations." : ""}
+          {copy.codeHelp}
+          {currentCode ? ` ${copy.codeReplace}` : ""}
         </p>
         <label className="mt-4 block text-sm font-medium">
-          Ambassador code <span className="font-normal text-[#3f3a33]">(required)</span>
+          {copy.ambassadorCode} <span className="font-normal text-[#3f3a33]">{copy.required}</span>
           <Input
             className="mt-1 min-h-11 bg-white uppercase text-[#1c1914]"
             value={code}
@@ -902,10 +907,10 @@ function CodeDialog({
         {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
         <div className="mt-4 flex justify-end gap-2">
           <Button type="button" variant="outline" className="min-h-11 bg-[#fffaf1] text-[#1c1914]" disabled={saving} onClick={onClose}>
-            Cancel
+            {copy.cancel}
           </Button>
           <Button type="submit" disabled={saving} className="min-h-11 !bg-[#d4146a] !text-white hover:!bg-[#b01058]">
-            {saving ? "Saving…" : currentCode ? "Save new code" : "Save code"}
+            {saving ? copy.saving : currentCode ? copy.saveNewCode : copy.saveCode}
           </Button>
         </div>
       </form>
@@ -920,6 +925,7 @@ function ProofDialog({
   preview: { src: string; label: string } | null;
   onClose: () => void;
 }) {
+  const { copy } = useAmbassadorLanguage();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   useDialogFocus(Boolean(preview), panelRef);
@@ -937,7 +943,7 @@ function ProofDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="presentation">
-      <button type="button" aria-label="Close dialog" className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <button type="button" aria-label={copy.closeDialog} className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div
         ref={panelRef}
         role="dialog"
@@ -947,10 +953,10 @@ function ProofDialog({
       >
         <h2 id={titleId} className="text-base font-semibold">{preview.label}</h2>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={preview.src} alt={`Screenshot of ${preview.label}`} className="mt-3 max-h-[70vh] w-full rounded-2xl object-contain" />
+        <img src={preview.src} alt={copy.screenshotOf(preview.label)} className="mt-3 max-h-[70vh] w-full rounded-2xl object-contain" />
         <div className="mt-3 flex justify-end">
           <Button type="button" variant="outline" className="min-h-11 bg-[#fffaf1] text-[#1c1914]" onClick={onClose}>
-            Close
+            {copy.close}
           </Button>
         </div>
       </div>

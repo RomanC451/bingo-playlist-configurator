@@ -160,6 +160,13 @@ test.describe("ambassadors", () => {
     await expect(ambassadorPage.getByText("15 points waiting for review", { exact: true })).toBeVisible();
     await expect(ambassadorPage.getByText("5 points waiting for review", { exact: true })).toHaveCount(0);
 
+    await ambassadorPage.getByRole("button", { name: "Română" }).click();
+    await expect(ambassadorPage.getByRole("heading", { name: `Salut, ${name}` })).toBeVisible();
+    await expect(ambassadorPage.getByRole("heading", { name: "Primii pași" })).toBeVisible();
+    await expect(ambassadorPage.getByText("5 puncte", { exact: true })).toBeVisible();
+    await ambassadorPage.getByRole("button", { name: "English" }).click();
+    await expect(ambassadorPage.getByRole("heading", { name: `Hello, ${name}` })).toBeVisible();
+
     await ambassadorPage.getByRole("button", { name: "Sign out" }).click();
     await expect(ambassadorPage).toHaveURL(/\/ambassador\/login/, { timeout: 15000 });
 
