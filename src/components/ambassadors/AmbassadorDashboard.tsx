@@ -141,7 +141,6 @@ export function AmbassadorDashboard() {
   const shareState = socialTaskState(dashboard.actions, SHARE_TASK_TYPES);
   const originalState = socialTaskState(dashboard.actions, ORIGINAL_TASK_TYPES);
   const approved = ambassador.status === "APPROVED";
-  const currentLevelName = dashboard.level ? ambassadorLevelName(dashboard.level.name, lang) : null;
   const nextLevelName = dashboard.nextLevel ? ambassadorLevelName(dashboard.nextLevel.name, lang) : null;
   const tasksDone = [Boolean(ambassador.code), shareState === "done", originalState === "done"].filter(Boolean).length;
   const gettingStartedComplete = tasksDone === 3;
@@ -267,12 +266,6 @@ export function AmbassadorDashboard() {
               {dashboard.pendingPoints > 0 && (
                 <p className="mt-2 text-sm text-white/85">{copy.waitingReview(formatAmbassadorPoints(dashboard.pendingPoints, lang))}</p>
               )}
-              <p className="mt-2 text-sm text-white/90">
-                {currentLevelName ? copy.youAre(currentLevelName) : copy.noLevel}
-                {nextLevelName && dashboard.nextLevel
-                  ? ` ${copy.pointsTo(formatAmbassadorPoints(dashboard.nextLevel.minPoints - dashboard.points, lang), nextLevelName)}`
-                  : ` ${copy.topLevel}`}
-              </p>
             </div>
             <div className="ml-auto flex max-w-full shrink-0 flex-col items-end">
               {ambassador.code ? (

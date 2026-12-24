@@ -29,7 +29,6 @@ describe("ambassador copy", () => {
   it("shows Romanian level names, actions, rewards, and errors", () => {
     assert.equal(ambassadorLevelName("Ambasador", "ro"), "Ambasador");
     assert.equal(ambassadorLevelName("Ambasador", "en"), "Ambassador");
-    assert.equal(ambassadorCopy.ro.youAre("Ambasador"), "Ești Ambasador.");
     assert.equal(ambassadorActionLabel("OWN_POST", "ro", "Own post about the event"), "Postare proprie despre eveniment");
     assert.equal(ambassadorReward("Free raffle ticket", "ro"), "Bilet gratuit la tombolă");
     assert.equal(translateAmbassadorError("Invalid email or password.", "ro"), "Email sau parolă greșită.");
