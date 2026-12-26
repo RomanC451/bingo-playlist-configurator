@@ -175,6 +175,7 @@ test.describe("ambassadors", () => {
     await expect(ambassadorPage.getByRole("heading", { name: "Primii pași" })).toBeVisible();
     await expect(ambassadorPage.getByText("Punctele tale:", { exact: true })).toBeVisible();
     await expect(ambassadorPage.locator("p.text-4xl")).toHaveText("5");
+    await expect(ambassadorPage.getByRole("link", { name: "Regulament" })).toHaveCount(0);
     await ambassadorPage.getByRole("tab", { name: "Clasament" }).click();
     await expect(ambassadorPage.getByRole("heading", { name: "Clasamentul ambasadorilor" })).toBeVisible({
       timeout: 15000,
@@ -183,12 +184,11 @@ test.describe("ambassadors", () => {
     await expect(
       ambassadorPage.locator("li").filter({ hasText: name }).getByText("15 puncte în așteptarea verificării", { exact: true }),
     ).toBeVisible();
-    await ambassadorPage.getByRole("link", { name: "Regulament" }).click();
+    await ambassadorPage.getByRole("tab", { name: "Regulament" }).click();
     await expect(ambassadorPage.getByRole("heading", { name: "Regulamentul ambasadorilor" })).toBeVisible();
     await expect(ambassadorPage.getByText("Participant înscris cu codul", { exact: true })).toBeVisible();
     await expect(ambassadorPage.getByText("40 puncte", { exact: true })).toBeVisible();
     await expect(ambassadorPage.getByText("Susținător", { exact: true })).toBeVisible();
-    await ambassadorPage.getByRole("link", { name: "Înapoi la panou" }).click();
     await ambassadorPage.getByRole("tab", { name: "Prezentare" }).click();
     await expect(ambassadorPage.getByText("Punctele tale:", { exact: true })).toBeVisible();
     await expect(ambassadorPage.getByRole("button", { name: "Română" })).toHaveCount(0);
