@@ -179,6 +179,15 @@ test.describe("ambassadors", () => {
       timeout: 15000,
     });
     await expect(ambassadorPage.locator("li").filter({ hasText: name }).getByText("Tu", { exact: true })).toBeVisible();
+    await expect(
+      ambassadorPage.locator("li").filter({ hasText: name }).getByText("15 puncte în așteptarea verificării", { exact: true }),
+    ).toBeVisible();
+    await ambassadorPage.getByRole("link", { name: "Regulament" }).click();
+    await expect(ambassadorPage.getByRole("heading", { name: "Regulamentul ambasadorilor" })).toBeVisible();
+    await expect(ambassadorPage.getByText("Participant înscris cu codul", { exact: true })).toBeVisible();
+    await expect(ambassadorPage.getByText("40 puncte", { exact: true })).toBeVisible();
+    await expect(ambassadorPage.getByText("Susținător", { exact: true })).toBeVisible();
+    await ambassadorPage.getByRole("link", { name: "Înapoi la panou" }).click();
     await ambassadorPage.getByRole("tab", { name: "Prezentare" }).click();
     await expect(ambassadorPage.getByText("Punctele tale:", { exact: true })).toBeVisible();
     await expect(ambassadorPage.getByRole("button", { name: "Română" })).toHaveCount(0);
