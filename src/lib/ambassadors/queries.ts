@@ -101,8 +101,8 @@ export async function ambassadorRanking(currentAmbassadorId: string) {
       name: true,
       code: true,
       actions: {
-        where: { status: "APPROVED" },
-        select: { status: true, points: true },
+        where: { status: { in: ["APPROVED", "PENDING"] } },
+        select: { status: true, points: true, type: true },
       },
     },
   });
@@ -113,6 +113,7 @@ export async function ambassadorRanking(currentAmbassadorId: string) {
       name: ambassador.name,
       code: ambassador.code,
       points: approvedScore(ambassador.actions),
+      pendingPoints: pendingScore(ambassador.actions),
       isYou: ambassador.id === currentAmbassadorId,
     })),
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { Check, Copy } from "lucide-react";
@@ -65,6 +66,7 @@ type RankingRow = {
   name: string;
   code: string | null;
   points: number;
+  pendingPoints: number;
   rank: number;
   isYou: boolean;
 };
@@ -188,7 +190,12 @@ export function AmbassadorDashboard() {
           priority
         />
       </div>
-      <h1 className="px-1 text-xl font-semibold tracking-tight text-[#2ec4f0] sm:text-3xl">{copy.hello(ambassador.name)}</h1>
+      <div className="flex flex-wrap items-end justify-between gap-2 px-1">
+        <h1 className="text-xl font-semibold tracking-tight text-[#2ec4f0] sm:text-3xl">{copy.hello(ambassador.name)}</h1>
+        <Link href="/ambassador/rules" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#d4146a]">
+          {copy.rulesLink}
+        </Link>
+      </div>
 
       <div
         role="tablist"
@@ -355,9 +362,19 @@ export function AmbassadorDashboard() {
             <div className="relative">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute left-0 right-[7px] top-[7px] h-1 -translate-y-1/2 rounded-full bg-white/15"
+                className="pointer-events-none absolute left-0 right-[7px] top-[7px] h-1 -translate-y-1/2 overflow-hidden rounded-full bg-white/15"
               >
-                <div className="h-full rounded-full bg-[#ff4fa3]" style={{ width: `${levelLineFill(dashboard.points)}%` }} />
+                {dashboard.pendingPoints > 0 ? (
+                  <div
+                    data-pending-fill=""
+                    className="absolute inset-y-0 left-0 rounded-full bg-[#ffe14a]"
+                    style={{ width: `${levelLineFill(dashboard.points + dashboard.pendingPoints)}%` }}
+                  />
+                ) : null}
+                <div
+                  className="absolute inset-y-0 left-0 rounded-full bg-[#ff4fa3]"
+                  style={{ width: `${levelLineFill(dashboard.points)}%` }}
+                />
               </div>
               <ol className="relative">
                 <li aria-hidden="true" className="invisible flex flex-col items-end">
@@ -1089,13 +1106,16 @@ function AmbassadorRanking({
             >
               <span className="w-8 shrink-0 text-center text-lg font-semibold text-[#d4146a]">{entry.rank}</span>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">
+                <p className="font-medium">
                   {entry.name}
                   {entry.isYou ? <span className="ml-2 text-sm font-semibold text-[#d4146a]">{copy.rankingYou}</span> : null}
                 </p>
-                <p className="truncate font-mono text-sm tracking-[0.08em] text-[#3f3a33]">
+                <p className="font-mono text-sm tracking-[0.08em] text-[#3f3a33]">
                   {entry.code ?? copy.noCodeYet}
                 </p>
+                {entry.pendingPoints > 0 ? (
+                  <p className="mt-1 text-xs text-[#3f3a33]">{copy.waitingReview(formatAmbassadorPoints(entry.pendingPoints, lang))}</p>
+                ) : null}
               </div>
               <p className="shrink-0 text-sm font-semibold">{formatAmbassadorPoints(entry.points, lang)}</p>
             </li>
