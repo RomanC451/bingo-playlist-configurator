@@ -60,6 +60,15 @@ type Dashboard = {
   }[];
 };
 
+type RankingRow = {
+  id: string;
+  name: string;
+  code: string | null;
+  points: number;
+  rank: number;
+  isYou: boolean;
+};
+
 const LEVEL_STOPS = [...AMBASSADOR_LEVELS].sort((a, b) => a.minPoints - b.minPoints);
 const LEVEL_MARKS = [1 / 6, (1 / 6 + 1) / 2, 1] as const;
 
@@ -77,6 +86,9 @@ export function AmbassadorDashboard() {
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
   const [activityType, setActivityType] = useState<SocialActionType>("SHARE_POST");
   const [proofPreview, setProofPreview] = useState<{ src: string; label: string } | null>(null);
+  const [tab, setTab] = useState<"overview" | "ranking">("overview");
+  const [ranking, setRanking] = useState<RankingRow[] | null>(null);
+  const [rankingError, setRankingError] = useState<string | null>(null);
 
   async function load() {
     const response = await fetch("/api/ambassador/me");
@@ -100,6 +112,30 @@ export function AmbassadorDashboard() {
     // The dashboard is loaded once when the page opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function loadRanking() {
+    setRankingError(null);
+    try {
+      const response = await fetch("/api/ambassador/ranking");
+      if (response.status === 401) {
+        router.push("/ambassador/login");
+        return;
+      }
+      const body = await readJsonResponse<{ ranking?: RankingRow[]; error?: string }>(response);
+      if (!response.ok || !body.ranking) {
+        setRankingError(errorMessageFromBody(body, copy.rankingFailed));
+        return;
+      }
+      setRanking(body.ranking);
+    } catch {
+      setRankingError(copy.rankingFailed);
+    }
+  }
+
+  function openTab(next: "overview" | "ranking") {
+    setTab(next);
+    if (next === "ranking") void loadRanking();
+  }
 
   function openActivity(type: SocialActionType) {
     setActivityType(type);
@@ -153,6 +189,46 @@ export function AmbassadorDashboard() {
         />
       </div>
       <h1 className="px-1 text-xl font-semibold tracking-tight text-[#2ec4f0] sm:text-3xl">{copy.hello(ambassador.name)}</h1>
+
+      <div
+        role="tablist"
+        aria-label={copy.header}
+        className="grid grid-cols-2 gap-1 rounded-[22px] border border-[#e4d3b4] bg-[#fffaf1] p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "overview"}
+          className={`min-h-11 rounded-[18px] px-3 text-sm font-semibold ${
+            tab === "overview" ? "bg-[#d4146a] text-white" : "text-[#3f3a33]"
+          }`}
+          onClick={() => openTab("overview")}
+        >
+          {copy.overviewTab}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "ranking"}
+          className={`min-h-11 rounded-[18px] px-3 text-sm font-semibold ${
+            tab === "ranking" ? "bg-[#d4146a] text-white" : "text-[#3f3a33]"
+          }`}
+          onClick={() => openTab("ranking")}
+        >
+          {copy.rankingTab}
+        </button>
+      </div>
+
+      {tab === "ranking" ? (
+        <AmbassadorRanking
+          ranking={ranking}
+          error={rankingError}
+          lang={lang}
+          copy={copy}
+          onRetry={() => void loadRanking()}
+        />
+      ) : (
+      <>
 
       {ambassador.status === "PENDING" && (
         <p className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm">{copy.pendingSignup}</p>
@@ -429,6 +505,8 @@ export function AmbassadorDashboard() {
             </ol>
           )}
         </section>
+      )}
+      </>
       )}
 
       {activityDialogOpen && (
@@ -966,5 +1044,64 @@ function ProofDialog({
         </div>
       </div>
     </div>
+  );
+}
+
+function AmbassadorRanking({
+  ranking,
+  error,
+  lang,
+  copy,
+  onRetry,
+}: {
+  ranking: RankingRow[] | null;
+  error: string | null;
+  lang: AmbassadorLang;
+  copy: AmbassadorCopy;
+  onRetry: () => void;
+}) {
+  return (
+    <section aria-labelledby="ambassador-ranking" className="rounded-[24px] border border-[#e4d3b4] bg-[#fffaf1] p-4">
+      <h2 id="ambassador-ranking" className="text-lg font-semibold tracking-tight">{copy.rankingTitle}</h2>
+      <p className="mt-1 text-sm text-[#3f3a33]">{copy.rankingLead}</p>
+      {error ? (
+        <div className="mt-3">
+          <p className="text-sm text-red-600">{translateAmbassadorError(error, lang)}</p>
+          <Button type="button" variant="outline" className="mt-2 min-h-11 bg-[#fffaf1] text-[#1c1914]" onClick={onRetry}>
+            {copy.tryAgain}
+          </Button>
+        </div>
+      ) : ranking == null ? (
+        <p className="mt-3 text-sm text-[#5c564c]">{copy.rankingLoading}</p>
+      ) : ranking.length === 0 ? (
+        <p className="mt-3 text-sm text-[#3f3a33]">{copy.rankingEmpty}</p>
+      ) : (
+        <ol className="mt-3 space-y-2">
+          {ranking.map((entry) => (
+            <li
+              key={entry.id}
+              aria-current={entry.isYou ? "true" : undefined}
+              className={`flex items-center gap-3 rounded-[18px] border px-3 py-3 ${
+                entry.isYou
+                  ? "border-[#d4146a] bg-[#fff0f6]"
+                  : "border-[#e4d3b4] bg-white"
+              }`}
+            >
+              <span className="w-8 shrink-0 text-center text-lg font-semibold text-[#d4146a]">{entry.rank}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">
+                  {entry.name}
+                  {entry.isYou ? <span className="ml-2 text-sm font-semibold text-[#d4146a]">{copy.rankingYou}</span> : null}
+                </p>
+                <p className="truncate font-mono text-sm tracking-[0.08em] text-[#3f3a33]">
+                  {entry.code ?? copy.noCodeYet}
+                </p>
+              </div>
+              <p className="shrink-0 text-sm font-semibold">{formatAmbassadorPoints(entry.points, lang)}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }

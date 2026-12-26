@@ -5,6 +5,7 @@ import {
   approvedScore,
   nextAmbassadorLevel,
   pendingScore,
+  rankAmbassadors,
   type AmbassadorActionType,
 } from "@/lib/ambassadors/scoring";
 
@@ -90,6 +91,31 @@ export async function ambassadorDashboard(ambassadorId: string) {
     nextLevel: nextAmbassadorLevel(points),
     actions: actions.map(serializeAction),
   };
+}
+
+export async function ambassadorRanking(currentAmbassadorId: string) {
+  const ambassadors = await prisma.ambassador.findMany({
+    where: { status: "APPROVED" },
+    select: {
+      id: true,
+      name: true,
+      code: true,
+      actions: {
+        where: { status: "APPROVED" },
+        select: { status: true, points: true },
+      },
+    },
+  });
+
+  return rankAmbassadors(
+    ambassadors.map((ambassador) => ({
+      id: ambassador.id,
+      name: ambassador.name,
+      code: ambassador.code,
+      points: approvedScore(ambassador.actions),
+      isYou: ambassador.id === currentAmbassadorId,
+    })),
+  );
 }
 
 export { actionSelect };

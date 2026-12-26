@@ -174,6 +174,13 @@ test.describe("ambassadors", () => {
     await expect(ambassadorPage.getByRole("heading", { name: "Primii pași" })).toBeVisible();
     await expect(ambassadorPage.getByText("Punctele tale:", { exact: true })).toBeVisible();
     await expect(ambassadorPage.locator("p.text-4xl")).toHaveText("5");
+    await ambassadorPage.getByRole("tab", { name: "Clasament" }).click();
+    await expect(ambassadorPage.getByRole("heading", { name: "Clasamentul ambasadorilor" })).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(ambassadorPage.locator("li").filter({ hasText: name }).getByText("Tu", { exact: true })).toBeVisible();
+    await ambassadorPage.getByRole("tab", { name: "Prezentare" }).click();
+    await expect(ambassadorPage.getByText("Punctele tale:", { exact: true })).toBeVisible();
     await expect(ambassadorPage.getByRole("button", { name: "Română" })).toHaveCount(0);
     await expect(ambassadorPage.getByRole("button", { name: "English" })).toHaveCount(0);
     expect((await ambassadorContext.cookies()).some((cookie) => cookie.name === "ambassador-lang")).toBe(false);

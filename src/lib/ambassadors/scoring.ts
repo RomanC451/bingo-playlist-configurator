@@ -112,6 +112,24 @@ export function ambassadorLevel(points: number): AmbassadorLevel | null {
   return AMBASSADOR_LEVELS.find((level) => points >= level.minPoints) ?? null;
 }
 
+export type RankingEntry = {
+  id: string;
+  name: string;
+  code: string | null;
+  points: number;
+};
+
+export function rankAmbassadors<T extends RankingEntry>(entries: T[]) {
+  return [...entries]
+    .sort((left, right) => {
+      if (right.points !== left.points) return right.points - left.points;
+      const byName = left.name.localeCompare(right.name, "ro");
+      if (byName !== 0) return byName;
+      return left.id.localeCompare(right.id);
+    })
+    .map((entry, index) => ({ ...entry, rank: index + 1 }));
+}
+
 export function nextAmbassadorLevel(points: number): AmbassadorLevel | null {
   const upcoming = [...AMBASSADOR_LEVELS]
     .reverse()

@@ -8,6 +8,7 @@ import {
   normalizeAmbassadorCode,
   pendingScore,
   pointsForAction,
+  rankAmbassadors,
   socialTaskState,
 } from "./scoring.ts";
 
@@ -77,6 +78,21 @@ describe("ambassador scoring", () => {
         ["OWN_POST", "OWN_STORY"],
       ),
       "done",
+    );
+  });
+
+  it("orders the ranking by points, then by name", () => {
+    assert.deepEqual(
+      rankAmbassadors([
+        { id: "b", name: "Mihai", code: "MIHAI", points: 40 },
+        { id: "a", name: "Ana", code: "ANA", points: 40 },
+        { id: "c", name: "Elena", code: "ELENA", points: 120 },
+      ]).map((entry) => [entry.rank, entry.name, entry.points]),
+      [
+        [1, "Elena", 120],
+        [2, "Ana", 40],
+        [3, "Mihai", 40],
+      ],
     );
   });
 
