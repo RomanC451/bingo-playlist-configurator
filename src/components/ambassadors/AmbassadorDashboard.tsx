@@ -1,12 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { Check, Copy } from "lucide-react";
 import bingoBanner from "../../../public/bannner.png";
 import { useAmbassadorLanguage } from "@/components/ambassadors/AmbassadorLanguage";
+import { AmbassadorRules } from "@/components/ambassadors/AmbassadorRules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { errorMessageFromBody } from "@/lib/api-errors";
@@ -74,7 +74,7 @@ type RankingRow = {
 const LEVEL_STOPS = [...AMBASSADOR_LEVELS].sort((a, b) => a.minPoints - b.minPoints);
 const LEVEL_MARKS = [1 / 6, (1 / 6 + 1) / 2, 1] as const;
 
-export function AmbassadorDashboard() {
+export function AmbassadorDashboard({ initialTab = "overview" }: { initialTab?: "overview" | "ranking" | "rules" }) {
   const router = useRouter();
   const { lang, copy } = useAmbassadorLanguage();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
@@ -88,7 +88,7 @@ export function AmbassadorDashboard() {
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
   const [activityType, setActivityType] = useState<SocialActionType>("SHARE_POST");
   const [proofPreview, setProofPreview] = useState<{ src: string; label: string } | null>(null);
-  const [tab, setTab] = useState<"overview" | "ranking">("overview");
+  const [tab, setTab] = useState<"overview" | "ranking" | "rules">(initialTab);
   const [ranking, setRanking] = useState<RankingRow[] | null>(null);
   const [rankingError, setRankingError] = useState<string | null>(null);
 
@@ -134,7 +134,7 @@ export function AmbassadorDashboard() {
     }
   }
 
-  function openTab(next: "overview" | "ranking") {
+  function openTab(next: "overview" | "ranking" | "rules") {
     setTab(next);
     if (next === "ranking") void loadRanking();
   }
@@ -190,23 +190,20 @@ export function AmbassadorDashboard() {
           priority
         />
       </div>
-      <div className="flex flex-wrap items-end justify-between gap-2 px-1">
+      <div className="px-1">
         <h1 className="text-xl font-semibold tracking-tight text-[#2ec4f0] sm:text-3xl">{copy.hello(ambassador.name)}</h1>
-        <Link href="/ambassador/rules" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#d4146a]">
-          {copy.rulesLink}
-        </Link>
       </div>
 
       <div
         role="tablist"
         aria-label={copy.header}
-        className="grid grid-cols-2 gap-1 rounded-[22px] border border-[#e4d3b4] bg-[#fffaf1] p-1"
+        className="grid grid-cols-3 gap-1 rounded-[22px] border border-[#e4d3b4] bg-[#fffaf1] p-1"
       >
         <button
           type="button"
           role="tab"
           aria-selected={tab === "overview"}
-          className={`min-h-11 rounded-[18px] px-3 text-sm font-semibold ${
+          className={`min-h-11 rounded-[18px] px-1 text-xs font-semibold sm:px-3 sm:text-sm ${
             tab === "overview" ? "bg-[#d4146a] text-white" : "text-[#3f3a33]"
           }`}
           onClick={() => openTab("overview")}
@@ -217,12 +214,23 @@ export function AmbassadorDashboard() {
           type="button"
           role="tab"
           aria-selected={tab === "ranking"}
-          className={`min-h-11 rounded-[18px] px-3 text-sm font-semibold ${
+          className={`min-h-11 rounded-[18px] px-1 text-xs font-semibold sm:px-3 sm:text-sm ${
             tab === "ranking" ? "bg-[#d4146a] text-white" : "text-[#3f3a33]"
           }`}
           onClick={() => openTab("ranking")}
         >
           {copy.rankingTab}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "rules"}
+          className={`min-h-11 rounded-[18px] px-1 text-xs font-semibold sm:px-3 sm:text-sm ${
+            tab === "rules" ? "bg-[#d4146a] text-white" : "text-[#3f3a33]"
+          }`}
+          onClick={() => openTab("rules")}
+        >
+          {copy.rulesLink}
         </button>
       </div>
 
@@ -234,6 +242,8 @@ export function AmbassadorDashboard() {
           copy={copy}
           onRetry={() => void loadRanking()}
         />
+      ) : tab === "rules" ? (
+        <AmbassadorRules />
       ) : (
       <>
 
