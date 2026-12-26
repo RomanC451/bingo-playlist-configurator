@@ -362,9 +362,19 @@ export function AmbassadorDashboard() {
             <div className="relative">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute left-0 right-[7px] top-[7px] h-1 -translate-y-1/2 rounded-full bg-white/15"
+                className="pointer-events-none absolute left-0 right-[7px] top-[7px] h-1 -translate-y-1/2 overflow-hidden rounded-full bg-white/15"
               >
-                <div className="h-full rounded-full bg-[#ff4fa3]" style={{ width: `${levelLineFill(dashboard.points)}%` }} />
+                {dashboard.pendingPoints > 0 ? (
+                  <div
+                    data-pending-fill=""
+                    className="absolute inset-y-0 left-0 rounded-full bg-[#ffe14a]"
+                    style={{ width: `${levelLineFill(dashboard.points + dashboard.pendingPoints)}%` }}
+                  />
+                ) : null}
+                <div
+                  className="absolute inset-y-0 left-0 rounded-full bg-[#ff4fa3]"
+                  style={{ width: `${levelLineFill(dashboard.points)}%` }}
+                />
               </div>
               <ol className="relative">
                 <li aria-hidden="true" className="invisible flex flex-col items-end">

@@ -168,6 +168,7 @@ test.describe("ambassadors", () => {
         .getByText("Gata", { exact: true }),
     ).toBeVisible();
     await expect(ambassadorPage.getByText("15 puncte în așteptarea verificării", { exact: true })).toBeVisible();
+    await expect(ambassadorPage.locator("[data-pending-fill]")).toBeVisible();
     await expect(ambassadorPage.getByText("5 puncte în așteptarea verificării", { exact: true })).toHaveCount(0);
 
     await expect(ambassadorPage.getByRole("heading", { name: `Salut, ${name}` })).toBeVisible();
