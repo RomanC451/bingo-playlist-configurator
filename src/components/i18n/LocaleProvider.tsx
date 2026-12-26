@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
 import { editionCopy, type EditionCopy } from "@/lib/i18n/editions";
 import { localeCookie, parseLocale, type Locale } from "@/lib/i18n/locale";
 
@@ -20,11 +21,17 @@ export function LocaleProvider({
   children: React.ReactNode;
 }) {
   const [locale, setLocaleState] = useState<Locale>(parseLocale(initialLocale));
+  const pathname = usePathname();
+  const ambassadorApp = pathname.startsWith("/ambassador");
 
   useEffect(() => {
+    if (ambassadorApp) {
+      document.documentElement.lang = "ro";
+      return;
+    }
     document.documentElement.lang = locale;
     document.cookie = localeCookie(locale);
-  }, [locale]);
+  }, [ambassadorApp, locale]);
 
   const value = useMemo<LocaleContextValue>(
     () => ({

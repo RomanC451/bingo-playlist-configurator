@@ -50,6 +50,9 @@ describe("ambassador proof helpers", () => {
 
     const empty = new File([], "empty.png", { type: "image/png" });
     assert.match(proofImageFromFile(empty).error ?? "", /under 4 MB/);
+
+    const unnamed = new File([new Uint8Array([1, 2, 3])], "shot.PNG", { type: "" });
+    assert.equal(proofImageFromFile(unnamed).mimeType, "image/png");
   });
 
   it("keeps http links and rejects other proof urls", () => {

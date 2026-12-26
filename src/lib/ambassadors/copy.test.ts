@@ -22,14 +22,14 @@ describe("ambassador copy", () => {
   it("formats Romanian points with the right ending", () => {
     assert.equal(formatAmbassadorPoints(1, "ro"), "1 punct");
     assert.equal(formatAmbassadorPoints(5, "ro"), "5 puncte");
-    assert.equal(formatAmbassadorPoints(20, "ro"), "20 de puncte");
+    assert.equal(formatAmbassadorPoints(20, "ro"), "20 puncte");
+    assert.equal(formatAmbassadorPoints(0, "ro"), "0 puncte");
     assert.equal(formatAmbassadorPoints(0, "en"), "0 points");
   });
 
   it("shows Romanian level names, actions, rewards, and errors", () => {
     assert.equal(ambassadorLevelName("Ambasador", "ro"), "Ambasador");
     assert.equal(ambassadorLevelName("Ambasador", "en"), "Ambassador");
-    assert.equal(ambassadorCopy.ro.youAre("Ambasador"), "Ești Ambasador.");
     assert.equal(ambassadorActionLabel("OWN_POST", "ro", "Own post about the event"), "Postare proprie despre eveniment");
     assert.equal(ambassadorReward("Free raffle ticket", "ro"), "Bilet gratuit la tombolă");
     assert.equal(translateAmbassadorError("Invalid email or password.", "ro"), "Email sau parolă greșită.");

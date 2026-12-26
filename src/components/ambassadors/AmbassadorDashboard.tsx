@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { Check, Copy } from "lucide-react";
 import bingoBanner from "../../../public/bannner.png";
 import { useAmbassadorLanguage } from "@/components/ambassadors/AmbassadorLanguage";
 import { Button } from "@/components/ui/button";
@@ -59,7 +60,17 @@ type Dashboard = {
   }[];
 };
 
+type RankingRow = {
+  id: string;
+  name: string;
+  code: string | null;
+  points: number;
+  rank: number;
+  isYou: boolean;
+};
+
 const LEVEL_STOPS = [...AMBASSADOR_LEVELS].sort((a, b) => a.minPoints - b.minPoints);
+const LEVEL_MARKS = [1 / 6, (1 / 6 + 1) / 2, 1] as const;
 
 export function AmbassadorDashboard() {
   const router = useRouter();
@@ -75,6 +86,9 @@ export function AmbassadorDashboard() {
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
   const [activityType, setActivityType] = useState<SocialActionType>("SHARE_POST");
   const [proofPreview, setProofPreview] = useState<{ src: string; label: string } | null>(null);
+  const [tab, setTab] = useState<"overview" | "ranking">("overview");
+  const [ranking, setRanking] = useState<RankingRow[] | null>(null);
+  const [rankingError, setRankingError] = useState<string | null>(null);
 
   async function load() {
     const response = await fetch("/api/ambassador/me");
@@ -99,15 +113,43 @@ export function AmbassadorDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function signOut() {
-    await fetch("/api/ambassador/logout", { method: "POST" });
-    router.push("/ambassador/login");
-    router.refresh();
+  async function loadRanking() {
+    setRankingError(null);
+    try {
+      const response = await fetch("/api/ambassador/ranking");
+      if (response.status === 401) {
+        router.push("/ambassador/login");
+        return;
+      }
+      const body = await readJsonResponse<{ ranking?: RankingRow[]; error?: string }>(response);
+      if (!response.ok || !body.ranking) {
+        setRankingError(errorMessageFromBody(body, copy.rankingFailed));
+        return;
+      }
+      setRanking(body.ranking);
+    } catch {
+      setRankingError(copy.rankingFailed);
+    }
+  }
+
+  function openTab(next: "overview" | "ranking") {
+    setTab(next);
+    if (next === "ranking") void loadRanking();
   }
 
   function openActivity(type: SocialActionType) {
     setActivityType(type);
     setActivityDialogOpen(true);
+  }
+
+  async function copyAmbassadorCode() {
+    if (!dashboard?.ambassador.code) return;
+    try {
+      await navigator.clipboard.writeText(dashboard.ambassador.code);
+      setCopied(true);
+    } catch {
+      setError("Could not copy the code.");
+    }
   }
 
   useEffect(() => {
@@ -130,7 +172,6 @@ export function AmbassadorDashboard() {
   const shareState = socialTaskState(dashboard.actions, SHARE_TASK_TYPES);
   const originalState = socialTaskState(dashboard.actions, ORIGINAL_TASK_TYPES);
   const approved = ambassador.status === "APPROVED";
-  const currentLevelName = dashboard.level ? ambassadorLevelName(dashboard.level.name, lang) : null;
   const nextLevelName = dashboard.nextLevel ? ambassadorLevelName(dashboard.nextLevel.name, lang) : null;
   const tasksDone = [Boolean(ambassador.code), shareState === "done", originalState === "done"].filter(Boolean).length;
   const gettingStartedComplete = tasksDone === 3;
@@ -139,25 +180,55 @@ export function AmbassadorDashboard() {
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-[28px] border border-[#e4d3b4] bg-[linear-gradient(180deg,#fff4c8_0%,#fffaf1_58%)] shadow-[0_18px_40px_rgba(28,25,20,0.08)]">
-        <div className="px-4 pt-3">
-          <Image
-            src={bingoBanner}
-            alt={copy.bannerAlt}
-            className="mx-auto h-12 w-auto max-w-full object-contain sm:h-20"
-            priority
-          />
-        </div>
-        <div className="flex items-start justify-between gap-4 px-5 py-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#d4146a]">{copy.desk}</p>
-            <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-3xl">{copy.hello(ambassador.name)}</h1>
-          </div>
-          <Button type="button" variant="outline" className="min-h-11 shrink-0 whitespace-nowrap bg-[#fffaf1] text-[#1c1914]" onClick={() => void signOut()}>
-            {copy.signOut}
-          </Button>
-        </div>
+      <div className="rounded-[28px] border border-[#e4d3b4] bg-[linear-gradient(180deg,#fff4c8_0%,#fffaf1_58%)] px-4 py-4 shadow-[0_18px_40px_rgba(28,25,20,0.08)] sm:px-6 sm:py-5">
+        <Image
+          src={bingoBanner}
+          alt={copy.bannerAlt}
+          className="mx-auto h-20 w-auto max-w-full object-contain sm:h-28"
+          priority
+        />
       </div>
+      <h1 className="px-1 text-xl font-semibold tracking-tight text-[#2ec4f0] sm:text-3xl">{copy.hello(ambassador.name)}</h1>
+
+      <div
+        role="tablist"
+        aria-label={copy.header}
+        className="grid grid-cols-2 gap-1 rounded-[22px] border border-[#e4d3b4] bg-[#fffaf1] p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "overview"}
+          className={`min-h-11 rounded-[18px] px-3 text-sm font-semibold ${
+            tab === "overview" ? "bg-[#d4146a] text-white" : "text-[#3f3a33]"
+          }`}
+          onClick={() => openTab("overview")}
+        >
+          {copy.overviewTab}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "ranking"}
+          className={`min-h-11 rounded-[18px] px-3 text-sm font-semibold ${
+            tab === "ranking" ? "bg-[#d4146a] text-white" : "text-[#3f3a33]"
+          }`}
+          onClick={() => openTab("ranking")}
+        >
+          {copy.rankingTab}
+        </button>
+      </div>
+
+      {tab === "ranking" ? (
+        <AmbassadorRanking
+          ranking={ranking}
+          error={rankingError}
+          lang={lang}
+          copy={copy}
+          onRetry={() => void loadRanking()}
+        />
+      ) : (
+      <>
 
       {ambassador.status === "PENDING" && (
         <p className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm">{copy.pendingSignup}</p>
@@ -249,69 +320,73 @@ export function AmbassadorDashboard() {
       {approved && (
         <section className="overflow-hidden rounded-[28px] border-2 border-[#ff4fa3] bg-[#141414] text-white shadow-[0_22px_50px_rgba(20,20,20,0.28)]">
           <div className="h-1.5 bg-[linear-gradient(90deg,#ff4fa3,#ffe14a,#2ec4f0)]" />
-          <div className="grid gap-4 p-4 sm:grid-cols-[1.2fr_0.8fr] sm:items-end sm:p-5">
-            <div>
-              <p className="text-sm font-medium text-[#ffe14a]">{copy.currentScore}</p>
-              <p className="mt-1 text-4xl font-semibold tracking-tight sm:text-6xl">{formatAmbassadorPoints(dashboard.points, lang)}</p>
+          <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:gap-6 sm:p-5">
+            <div className="min-w-min flex-1">
+              <p className="text-base font-medium text-[#ffe14a] sm:text-lg">{copy.currentScore}</p>
+              <p className="mt-1 whitespace-nowrap text-4xl font-semibold tracking-tight sm:text-6xl">{dashboard.points}</p>
               {dashboard.pendingPoints > 0 && (
                 <p className="mt-2 text-sm text-white/85">{copy.waitingReview(formatAmbassadorPoints(dashboard.pendingPoints, lang))}</p>
               )}
-              <p className="mt-2 text-sm text-white/90">
-                {currentLevelName ? copy.youAre(currentLevelName) : copy.noLevel}
-                {nextLevelName && dashboard.nextLevel
-                  ? ` ${copy.pointsTo(formatAmbassadorPoints(dashboard.nextLevel.minPoints - dashboard.points, lang), nextLevelName)}`
-                  : ` ${copy.topLevel}`}
-              </p>
             </div>
-            <div className="rounded-2xl bg-white/10 px-4 py-3">
-              <p className="text-xs uppercase tracking-[0.18em] text-[#7ee0ff]">{copy.yourCode}</p>
+            <div className="ml-auto flex max-w-full shrink-0 flex-col items-end">
               {ambassador.code ? (
-                <div className="mt-2">
-                  <p className="break-all font-mono text-xl font-semibold tracking-[0.08em] sm:text-2xl sm:tracking-[0.12em]">{ambassador.code}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      className="min-h-11 min-w-24 !bg-[#d4146a] !text-white hover:!bg-[#b01058]"
-                      onClick={() => {
-                        void (async () => {
-                          try {
-                            await navigator.clipboard.writeText(ambassador.code ?? "");
-                            setCopied(true);
-                          } catch {
-                            setError("Could not copy the code.");
-                          }
-                        })();
-                      }}
-                    >
-                      {copied ? copy.copied : copy.copy}
-                    </Button>
-                    <Button type="button" variant="secondary" className="min-h-11 bg-[#f3ead8] text-[#1c1914]" onClick={() => setCodeDialogOpen(true)}>
-                      {copy.changeCode}
-                    </Button>
-                  </div>
-                </div>
+                <>
+                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7ee0ff]">{copy.yourCode}</p>
+                  <button
+                    type="button"
+                    aria-label={copied ? copy.copied : `${copy.copy} ${ambassador.code}`}
+                    className="inline-flex h-11 max-w-full items-center gap-2 rounded-2xl bg-white/10 px-2.5 text-left hover:bg-white/[0.14]"
+                    onClick={() => void copyAmbassadorCode()}
+                  >
+                    <span className="min-w-0 truncate font-mono text-sm font-semibold tracking-[0.1em] text-white sm:text-base">
+                      {ambassador.code}
+                    </span>
+                    <span className="inline-flex shrink-0 items-center text-white/80">
+                      {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+                    </span>
+                  </button>
+                </>
               ) : (
-                <p className="mt-2 text-sm text-white/85">{copy.codeLater}</p>
+                <p className="max-w-[9rem] text-right text-sm text-white/85">{copy.codeLater}</p>
               )}
             </div>
           </div>
           <div className="border-t border-white/10 px-4 py-3 sm:px-5">
-            <ol className="grid grid-cols-3 gap-2">
-              {LEVEL_STOPS.map((level, index) => {
-                const from = index === 0 ? 0 : LEVEL_STOPS[index - 1].minPoints;
-                const fill = segmentFill(dashboard.points, from, level.minPoints);
-                const reached = dashboard.points >= level.minPoints;
-                return (
-                  <li key={level.id} className={`rounded-2xl px-2 py-2 text-center text-xs sm:px-3 sm:text-sm ${reached ? "bg-[#ffe14a] text-[#141414]" : "bg-white/10 text-white"}`}>
-                    <div className="mb-1 h-1.5 overflow-hidden rounded-full bg-black/20">
-                      <div className="h-full rounded-full bg-[#ff4fa3]" style={{ width: `${fill}%` }} />
-                    </div>
-                    <p className="font-semibold">{ambassadorLevelName(level.name, lang)}</p>
-                    <p className={reached ? "text-[#141414]/80" : "text-white/80"}>{formatAmbassadorPoints(level.minPoints, lang)}</p>
-                  </li>
-                );
-              })}
-            </ol>
+            <div className="relative">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute left-0 right-[7px] top-[7px] h-1 -translate-y-1/2 rounded-full bg-white/15"
+              >
+                <div className="h-full rounded-full bg-[#ff4fa3]" style={{ width: `${levelLineFill(dashboard.points)}%` }} />
+              </div>
+              <ol className="relative">
+                <li aria-hidden="true" className="invisible flex flex-col items-end">
+                  <span className="size-3.5" />
+                  <p className="mt-2 text-xs font-semibold sm:text-sm">{ambassadorLevelName(LEVEL_STOPS[LEVEL_STOPS.length - 1].name, lang)}</p>
+                  <p className="text-[11px] sm:text-xs">{formatAmbassadorPoints(LEVEL_STOPS[LEVEL_STOPS.length - 1].minPoints, lang)}</p>
+                </li>
+                {LEVEL_STOPS.map((level, index) => {
+                  const reached = dashboard.points >= level.minPoints;
+                  const last = index === LEVEL_STOPS.length - 1;
+                  return (
+                    <li
+                      key={level.id}
+                      className={`absolute top-0 z-10 flex flex-col ${last ? "right-0 items-end text-right" : "items-center text-center"}`}
+                      style={last ? undefined : { left: `calc((100% - 7px) * ${LEVEL_MARKS[index]})`, transform: "translateX(-50%)" }}
+                    >
+                      <span
+                        className={`size-3.5 rounded-full border-2 ${reached ? "border-[#ffe14a] bg-[#ffe14a]" : "border-white/45 bg-[#141414]"}`}
+                        aria-hidden="true"
+                      />
+                      <p className={`mt-2 text-xs font-semibold sm:text-sm ${reached ? "text-[#ffe14a]" : "text-white"}`}>
+                        {ambassadorLevelName(level.name, lang)}
+                      </p>
+                      <p className="text-[11px] text-white/75 sm:text-xs">{formatAmbassadorPoints(level.minPoints, lang)}</p>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
             <div className="mt-3 rounded-2xl bg-white/10 px-3 py-2">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#7ee0ff]">
                 {dashboard.nextLevel && nextLevelName ? copy.nextReward(nextLevelName) : copy.rewardsUnlocked}
@@ -353,11 +428,11 @@ export function AmbassadorDashboard() {
               {dashboard.actions.map((action) => {
                 const label = ambassadorActionLabel(action.type, lang, action.label);
                 return (
-                <li key={action.id} className="flex gap-3 rounded-[22px] border border-[#e4d3b4] bg-[#fffaf1] p-3">
+                <li key={action.id} className="overflow-hidden rounded-[22px] border border-[#e4d3b4] bg-[#fffaf1]">
                   {action.hasProof ? (
                     <button
                       type="button"
-                      className="h-16 w-16 min-h-11 min-w-11 shrink-0 overflow-hidden rounded-2xl border border-black/10 bg-white"
+                      className="relative block w-full bg-[#efe4cf]"
                       onClick={() =>
                         setProofPreview({
                           src: `/api/ambassador/actions/${action.id}/proof`,
@@ -369,21 +444,26 @@ export function AmbassadorDashboard() {
                       <img
                         src={`/api/ambassador/actions/${action.id}/proof`}
                         alt={copy.screenshotOf(label)}
-                        className="h-full w-full object-cover"
+                        className="mx-auto max-h-72 w-full object-contain"
                       />
+                      <span className="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] rounded-full bg-[#141414]/80 px-2.5 py-1 text-left text-xs font-semibold text-white">
+                        {label}
+                      </span>
                     </button>
                   ) : (
-                    <div
-                      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-black/10 bg-[#efe4cf] text-[#5c564c]"
-                      role="img"
-                      aria-label={copy.participant}
-                    >
-                      <PersonIcon />
+                    <div className="flex items-center gap-3 px-3 pt-3">
+                      <div
+                        className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-black/10 bg-[#efe4cf] text-[#5c564c]"
+                        role="img"
+                        aria-label={copy.participant}
+                      >
+                        <PersonIcon />
+                      </div>
+                      <p className="font-medium">{label}</p>
                     </div>
                   )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="font-medium">{label}</p>
+                  <div className="min-w-0 p-3">
+                    <div className="flex items-start justify-end gap-3">
                       <StatusPill status={action.status} points={action.points || pointsForStoredAction(action.type)} copy={copy} lang={lang} />
                     </div>
                     {action.participantName && <p className="text-sm text-[#3f3a33]">{action.participantName}</p>}
@@ -426,6 +506,8 @@ export function AmbassadorDashboard() {
           )}
         </section>
       )}
+      </>
+      )}
 
       {activityDialogOpen && (
       <AddActivityDialog
@@ -451,7 +533,6 @@ export function AmbassadorDashboard() {
       {codeDialogOpen && (
       <CodeDialog
         saving={saving}
-        currentCode={ambassador.code}
         onClose={() => setCodeDialogOpen(false)}
         onSave={async (nextCode) => {
           setSaving(true);
@@ -467,7 +548,7 @@ export function AmbassadorDashboard() {
               return translateAmbassadorError(errorMessageFromBody(body, copy.saveCodeFailed), lang);
             }
             setCodeDialogOpen(false);
-            setToast(ambassador.code ? copy.codeUpdated : copy.codeSaved);
+            setToast(copy.codeSaved);
             await load();
             return null;
           } catch {
@@ -504,10 +585,26 @@ function wasResubmitted(
   );
 }
 
-function segmentFill(points: number, from: number, to: number) {
-  if (points <= from) return 0;
-  if (points >= to) return 100;
-  return Math.round(((points - from) / (to - from)) * 100);
+function levelLineFill(points: number) {
+  const stops = LEVEL_STOPS.map((level) => level.minPoints);
+  const last = stops[stops.length - 1];
+  if (points <= 0) return 0;
+  if (points >= last) return 100;
+
+  if (points < stops[0]) {
+    return Math.round((points / stops[0]) * LEVEL_MARKS[0] * 100);
+  }
+  for (let index = 1; index < stops.length; index += 1) {
+    const from = stops[index - 1];
+    const to = stops[index];
+    if (points <= to) {
+      const segment = (points - from) / (to - from);
+      const start = LEVEL_MARKS[index - 1];
+      const end = LEVEL_MARKS[index];
+      return Math.round((start + segment * (end - start)) * 100);
+    }
+  }
+  return 100;
 }
 
 function pointsForStoredAction(type: string) {
@@ -668,6 +765,7 @@ function AddActivityDialog({
   const titleId = useId();
   const panelRef = useRef<HTMLFormElement>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [type, setType] = useState<SocialActionType>(initialType);
   const [proofUrl, setProofUrl] = useState("");
   const [note, setNote] = useState("");
@@ -767,21 +865,29 @@ function AddActivityDialog({
           <p className="text-sm font-medium">
             {copy.screenshot} <span className="font-normal text-[#3f3a33]">{copy.required}</span>
           </p>
-          <label className={`mt-1 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed bg-white px-4 py-5 text-center focus-within:ring-2 focus-within:ring-[#d4146a] ${screenshotError ? "border-red-500" : "border-[#d4146a]/50"}`}>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif,image/*"
+            aria-label={copy.screenshot}
+            className="sr-only"
+            onChange={(event) => chooseProof(event.target.files?.[0] ?? null)}
+          />
+          <button
+            type="button"
+            className={`mt-1 flex min-h-24 w-full flex-col items-center justify-center rounded-2xl border border-dashed bg-white px-4 py-5 text-center focus-visible:ring-2 focus-visible:ring-[#d4146a] ${screenshotError ? "border-red-500" : "border-[#d4146a]/50"}`}
+            onClick={() => fileRef.current?.click()}
+          >
             <span className="text-sm font-medium text-[#d4146a]">{copy.chooseScreenshot}</span>
             <span className="mt-1 text-sm text-[#3f3a33]">{copy.screenshotTypes}</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              aria-label={copy.screenshot}
-              className="sr-only"
-              onChange={(event) => chooseProof(event.target.files?.[0] ?? null)}
-            />
-          </label>
+          </button>
           {previewUrl && (
-            <div className="mt-3 overflow-hidden rounded-2xl border border-black/10 bg-white">
+            <div className="relative mt-3 overflow-hidden rounded-2xl border border-black/10 bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={previewUrl} alt={copy.screenshotPreview} className="max-h-40 w-full object-contain" />
+              <img src={previewUrl} alt={copy.screenshotPreview} className="max-h-56 w-full object-contain" />
+              <span className="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] rounded-full bg-[#141414]/80 px-2.5 py-1 text-xs font-semibold text-white">
+                {ambassadorActionLabel(type, lang, AMBASSADOR_ACTION_LABELS[type])}
+              </span>
               <p className="truncate px-3 py-2 text-sm text-[#3f3a33]">{proof?.name}</p>
             </div>
           )}
@@ -811,19 +917,17 @@ function AddActivityDialog({
 
 function CodeDialog({
   saving,
-  currentCode,
   onClose,
   onSave,
 }: {
   saving: boolean;
-  currentCode: string | null;
   onClose: () => void;
   onSave: (code: string) => Promise<string | null>;
 }) {
   const { copy } = useAmbassadorLanguage();
   const titleId = useId();
   const panelRef = useRef<HTMLFormElement>(null);
-  const [code, setCode] = useState(currentCode ?? "");
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useDialogFocus(true, panelRef);
@@ -869,12 +973,9 @@ function CodeDialog({
         }}
       >
         <h2 id={titleId} className="text-lg font-semibold">
-          {currentCode ? copy.changeCodeTitle : copy.setCodeTitle}
+          {copy.setCodeTitle}
         </h2>
-        <p className="mt-2 text-sm text-[#3f3a33]">
-          {copy.codeHelp}
-          {currentCode ? ` ${copy.codeReplace}` : ""}
-        </p>
+        <p className="mt-2 text-sm text-[#3f3a33]">{copy.codeHelp}</p>
         <label className="mt-4 block text-sm font-medium">
           {copy.ambassadorCode} <span className="font-normal text-[#3f3a33]">{copy.required}</span>
           <Input
@@ -892,7 +993,7 @@ function CodeDialog({
             {copy.cancel}
           </Button>
           <Button type="submit" disabled={saving} className="min-h-11 !bg-[#d4146a] !text-white hover:!bg-[#b01058]">
-            {saving ? copy.saving : currentCode ? copy.saveNewCode : copy.saveCode}
+            {saving ? copy.saving : copy.saveCode}
           </Button>
         </div>
       </form>
@@ -943,5 +1044,64 @@ function ProofDialog({
         </div>
       </div>
     </div>
+  );
+}
+
+function AmbassadorRanking({
+  ranking,
+  error,
+  lang,
+  copy,
+  onRetry,
+}: {
+  ranking: RankingRow[] | null;
+  error: string | null;
+  lang: AmbassadorLang;
+  copy: AmbassadorCopy;
+  onRetry: () => void;
+}) {
+  return (
+    <section aria-labelledby="ambassador-ranking" className="rounded-[24px] border border-[#e4d3b4] bg-[#fffaf1] p-4">
+      <h2 id="ambassador-ranking" className="text-lg font-semibold tracking-tight">{copy.rankingTitle}</h2>
+      <p className="mt-1 text-sm text-[#3f3a33]">{copy.rankingLead}</p>
+      {error ? (
+        <div className="mt-3">
+          <p className="text-sm text-red-600">{translateAmbassadorError(error, lang)}</p>
+          <Button type="button" variant="outline" className="mt-2 min-h-11 bg-[#fffaf1] text-[#1c1914]" onClick={onRetry}>
+            {copy.tryAgain}
+          </Button>
+        </div>
+      ) : ranking == null ? (
+        <p className="mt-3 text-sm text-[#5c564c]">{copy.rankingLoading}</p>
+      ) : ranking.length === 0 ? (
+        <p className="mt-3 text-sm text-[#3f3a33]">{copy.rankingEmpty}</p>
+      ) : (
+        <ol className="mt-3 space-y-2">
+          {ranking.map((entry) => (
+            <li
+              key={entry.id}
+              aria-current={entry.isYou ? "true" : undefined}
+              className={`flex items-center gap-3 rounded-[18px] border px-3 py-3 ${
+                entry.isYou
+                  ? "border-[#d4146a] bg-[#fff0f6]"
+                  : "border-[#e4d3b4] bg-white"
+              }`}
+            >
+              <span className="w-8 shrink-0 text-center text-lg font-semibold text-[#d4146a]">{entry.rank}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">
+                  {entry.name}
+                  {entry.isYou ? <span className="ml-2 text-sm font-semibold text-[#d4146a]">{copy.rankingYou}</span> : null}
+                </p>
+                <p className="truncate font-mono text-sm tracking-[0.08em] text-[#3f3a33]">
+                  {entry.code ?? copy.noCodeYet}
+                </p>
+              </div>
+              <p className="shrink-0 text-sm font-semibold">{formatAmbassadorPoints(entry.points, lang)}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }

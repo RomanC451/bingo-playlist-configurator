@@ -1,17 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
-import { cookies } from "next/headers";
 import bingoLogo from "../../../public/bingo.png";
 import { AmbassadorHeaderTitle } from "@/components/ambassadors/AmbassadorLanguage";
-import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
-import { LOCALE_COOKIE, parseLocale } from "@/lib/i18n/locale";
+import { AmbassadorLogoutButton } from "@/components/ambassadors/AmbassadorLogoutButton";
+import { currentAmbassadorId } from "@/lib/ambassadors/session";
 
 export default async function AmbassadorLayout({ children }: { children: React.ReactNode }) {
-  const cookieStore = await cookies();
-  const lang = parseLocale(cookieStore.get(LOCALE_COOKIE)?.value);
+  const signedIn = Boolean(await currentAmbassadorId());
   return (
     <div
-      lang={lang}
+      lang="ro"
       className="ambassador-shell flex min-h-dvh flex-1 flex-col text-[#1c1914]"
       style={{
         backgroundColor: "#f6efe2",
@@ -35,7 +33,7 @@ export default async function AmbassadorLayout({ children }: { children: React.R
             </span>
             <AmbassadorHeaderTitle />
           </Link>
-          <LanguageSwitch appearance="ambassador" />
+          {signedIn ? <AmbassadorLogoutButton /> : null}
         </div>
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-3 sm:py-5">{children}</main>

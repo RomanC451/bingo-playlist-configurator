@@ -237,12 +237,17 @@ export function AmbassadorsAdmin() {
                       </a>
                     )}
                     {action.hasProof && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={`/api/ambassadors/actions/${action.id}/proof`}
-                        alt={`Screenshot from ${action.ambassador.name}`}
-                        className="mt-3 max-h-64 rounded-lg border border-zinc-200 dark:border-zinc-800"
-                      />
+                      <div className="relative mt-3 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`/api/ambassadors/actions/${action.id}/proof`}
+                          alt={`Screenshot from ${action.ambassador.name}`}
+                          className="mx-auto max-h-80 w-full object-contain"
+                        />
+                        <span className="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] rounded-full bg-black/75 px-2.5 py-1 text-xs font-semibold text-white">
+                          {action.label}
+                        </span>
+                      </div>
                     )}
                     <div className="mt-3 flex gap-2">
                       <Button type="button" disabled={busyId === action.id} onClick={() => void reviewAction(action.id, "APPROVED")}>
@@ -318,14 +323,27 @@ export function AmbassadorsAdmin() {
                 </li>
               ))}
               {reviewedActions.map(({ ambassador, action }) => (
-                <li key={action.id} className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-zinc-950">
-                  <div>
+                <li key={action.id} className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-start sm:justify-between dark:border-zinc-800 dark:bg-zinc-950">
+                  <div className="min-w-0 flex-1">
                     <p className="font-medium">{ambassador.name}</p>
                     <p className="text-sm text-zinc-500">
                       {action.label}
                       {action.participantName ? ` · ${action.participantName}` : ""}
                       {` · ${action.status.toLowerCase()}`}
                     </p>
+                    {action.hasProof && (
+                      <div className="relative mt-3 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`/api/ambassadors/actions/${action.id}/proof`}
+                          alt={`Screenshot from ${ambassador.name}`}
+                          className="mx-auto max-h-64 w-full object-contain"
+                        />
+                        <span className="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] rounded-full bg-black/75 px-2.5 py-1 text-xs font-semibold text-white">
+                          {action.label}
+                        </span>
+                      </div>
+                    )}
                   </div>
                   {action.type !== "PARTICIPANT" || action.status === "APPROVED" ? (
                     <Button
