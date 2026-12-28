@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Breadcrumb } from "@/components/Breadcrumb";
+import { useLocale } from "@/components/i18n/LocaleProvider";
+import { PushNotificationsCard } from "@/components/push/PushNotificationsCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { errorMessageFromBody } from "@/lib/api-errors";
+import { organizerPushCopy } from "@/lib/push/copy";
 import { readJsonResponse } from "@/lib/read-json-response";
 
 type Edition = { id: string; number: number; name: string };
@@ -47,6 +50,7 @@ type Payload = {
 };
 
 export function AmbassadorsAdmin() {
+  const { locale } = useLocale();
   const [data, setData] = useState<Payload | null>(null);
   const [editionId, setEditionId] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -163,6 +167,13 @@ export function AmbassadorsAdmin() {
       <p className="mt-2 text-sm text-zinc-500">
         Confirm signups, check screenshots, and credit registrations that used an ambassador code.
       </p>
+      <PushNotificationsCard
+        apiPath="/api/push/subscription"
+        locale={locale}
+        copy={organizerPushCopy[locale]}
+        theme="organizer"
+        className="mt-6 max-w-2xl"
+      />
 
       {data && data.editions.length > 0 && (
         <label className="mt-6 block max-w-sm text-sm font-medium">

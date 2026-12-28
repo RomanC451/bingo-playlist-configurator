@@ -49,6 +49,22 @@ IAM user policy must allow object keys under `sessions/{sessionId}/tracks/{clipI
 
 Replace `YOUR_BUCKET` with your bucket name.
 
+## Push notifications (optional)
+
+Organizers and ambassadors can turn on browser push notifications (organizers on the Ambassadors page, ambassadors on their overview). To enable sending, set:
+
+- `VAPID_PUBLIC_KEY`
+- `VAPID_PRIVATE_KEY`
+- `VAPID_SUBJECT` (a `mailto:` address or an `https://` URL that push services can contact)
+
+Generate a key pair with:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Keep the private key secret. When any of the three is missing, the app runs normally, hides the notification toggle, and sends no pushes. Browsers allow push only over HTTPS (or `localhost`/`127.0.0.1`); on iPhone the app must be added to the Home Screen first.
+
 You can start editing the page by modifying `app/page.tsx`.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

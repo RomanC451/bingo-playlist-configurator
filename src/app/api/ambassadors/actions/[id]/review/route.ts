@@ -3,8 +3,11 @@ import { z } from "zod";
 import { internalError } from "@/lib/api-errors";
 import { fingerprintProof, proofConflicts } from "@/lib/ambassadors/duplicates";
 import { requireAmbassadorOrganizer } from "@/lib/ambassadors/organizer";
+import { approvedPoints, settleCheckpoint } from "@/lib/ambassadors/checkpoint-db";
 import { pointsForAction } from "@/lib/ambassadors/scoring";
 import { prisma } from "@/lib/db";
+import { actionReviewEvents } from "@/lib/push/events";
+import { notifyAfterResponse } from "@/lib/push/send";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -53,8 +56,12 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     const hash = action.type === "PARTICIPANT" ? null : fingerprintProof(action);
-    const conflict = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Ambassador" WHERE id = ${action.ambassadorId} FOR UPDATE`;
+      const current = await tx.ambassadorAction.findUniqueOrThrow({
+        where: { id },
+        select: { status: true },
+      });
       if (parsed.data.status === "APPROVED" && action.type !== "PARTICIPANT") {
         const existing = await tx.ambassadorAction.findMany({
           where: {
@@ -67,15 +74,17 @@ export async function POST(request: Request, context: RouteContext) {
           select: { id: true, proofHash: true, proofUrl: true, proofImage: true },
         });
         if (proofConflicts({ proofHash: hash, proofUrl: action.proofUrl }, existing)) {
-          return true;
+          return { conflict: true as const };
         }
       }
 
+      const pointsBefore = await approvedPoints(tx, action.ambassadorId);
+      const points = parsed.data.status === "APPROVED" ? pointsForAction(action.type) : 0;
       await tx.ambassadorAction.update({
         where: { id },
         data: {
           status: parsed.data.status,
-          points: parsed.data.status === "APPROVED" ? pointsForAction(action.type) : 0,
+          points,
           proofHash: hash ?? action.proofHash,
           participantId:
             action.type === "PARTICIPANT" && parsed.data.status === "REJECTED"
@@ -86,11 +95,22 @@ export async function POST(request: Request, context: RouteContext) {
           reviewedByUserId: session!.user!.id,
         },
       });
-      return false;
+      const { ambassador, checkpoint } = await settleCheckpoint(tx, action.ambassadorId, pointsBefore);
+      return {
+        conflict: false as const,
+        events: actionReviewEvents({
+          ambassador,
+          action: { type: action.type, previousStatus: current.status },
+          nextStatus: parsed.data.status,
+          points,
+          checkpoint,
+        }),
+      };
     });
-    if (conflict) {
+    if (result.conflict) {
       return internalError("That screenshot or post link is already waiting or approved.", 409);
     }
+    notifyAfterResponse(result.events);
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error(err);

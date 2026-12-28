@@ -4,8 +4,11 @@ import { z } from "zod";
 import { internalError } from "@/lib/api-errors";
 import { requireAmbassadorOrganizer } from "@/lib/ambassadors/organizer";
 import { normalizeParticipantName } from "@/lib/ambassadors/proof-hash";
+import { approvedPoints, settleCheckpoint } from "@/lib/ambassadors/checkpoint-db";
 import { pointsForAction } from "@/lib/ambassadors/scoring";
 import { prisma } from "@/lib/db";
+import { participantCreditEvents } from "@/lib/push/events";
+import { notifyAfterResponse } from "@/lib/push/send";
 
 const participantSchema = z.object({
   ambassadorId: z.string().min(1),
@@ -64,20 +67,31 @@ export async function POST(request: Request) {
       return internalError("That participant is already credited to an ambassador.", 409);
     }
 
-    const action = await prisma.ambassadorAction.create({
-      data: {
-        ambassadorId: ambassador.id,
-        editionId: participant.editionId,
-        type: "PARTICIPANT",
-        status: "APPROVED",
-        points: pointsForAction("PARTICIPANT"),
-        participantId: participant.id,
-        participantName: participant.name,
-        reviewedAt: new Date(),
-        reviewedByUserId: session!.user!.id,
-      },
-      select: { id: true },
+    const points = pointsForAction("PARTICIPANT");
+    const { action, events } = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Ambassador" WHERE id = ${ambassador.id} FOR UPDATE`;
+      const pointsBefore = await approvedPoints(tx, ambassador.id);
+      const created = await tx.ambassadorAction.create({
+        data: {
+          ambassadorId: ambassador.id,
+          editionId: participant.editionId,
+          type: "PARTICIPANT",
+          status: "APPROVED",
+          points,
+          participantId: participant.id,
+          participantName: participant.name,
+          reviewedAt: new Date(),
+          reviewedByUserId: session!.user!.id,
+        },
+        select: { id: true },
+      });
+      const settled = await settleCheckpoint(tx, ambassador.id, pointsBefore);
+      return {
+        action: created,
+        events: participantCreditEvents({ ambassador: settled.ambassador, points, checkpoint: settled.checkpoint }),
+      };
     });
+    notifyAfterResponse(events);
     return NextResponse.json({ id: action.id }, { status: 201 });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {

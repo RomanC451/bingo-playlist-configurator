@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Ref
 import { Check, Copy } from "lucide-react";
 import bingoBanner from "../../../public/bannner.png";
 import { useAmbassadorLanguage } from "@/components/ambassadors/AmbassadorLanguage";
+import { PushNotificationsCard } from "@/components/push/PushNotificationsCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { errorMessageFromBody } from "@/lib/api-errors";
@@ -34,6 +35,7 @@ import {
   type StarterTaskState,
 } from "@/lib/ambassadors/scoring";
 import { AMBASSADOR_ROUTES, AMBASSADOR_TABS, ambassadorTabForPath, type AmbassadorTab } from "@/lib/ambassadors/routes";
+import { ambassadorPushCopy } from "@/lib/push/copy";
 import { readJsonResponse } from "@/lib/read-json-response";
 
 type Dashboard = {
@@ -147,6 +149,10 @@ export function AmbassadorAccount({ children }: { children: React.ReactNode }) {
         <div className="px-1">
           <h1 className="text-xl font-semibold tracking-tight text-[#2ec4f0] sm:text-3xl">{copy.hello(dashboard.ambassador.name)}</h1>
         </div>
+
+        {dashboard.ambassador.status === "APPROVED" && (
+          <PushNotificationsCard apiPath="/api/ambassador/push" locale="ro" copy={ambassadorPushCopy} theme="ambassador" />
+        )}
 
         <nav
           aria-label={copy.header}

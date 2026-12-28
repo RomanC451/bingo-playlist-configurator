@@ -8,6 +8,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Wrench, X } from "lucid
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { TeamSwitcher } from "@/components/TeamSwitcher";
 import { SidebarTutorialMenu } from "@/components/tutorial/SidebarTutorialMenu";
+import { forgetPushSubscription } from "@/lib/push/browser";
 import { cn } from "@/lib/utils";
 
 interface AppSidebarProps {
@@ -250,6 +251,7 @@ export function AppSidebar({
   const expanded = !collapsed || mobileOpen;
 
   async function handleSignOut() {
+    await forgetPushSubscription("/api/push/subscription");
     await signOut({ redirect: false });
     window.location.assign("/login");
   }

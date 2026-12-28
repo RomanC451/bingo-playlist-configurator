@@ -4,6 +4,7 @@ import { z } from "zod";
 import { internalError } from "@/lib/api-errors";
 import { setAmbassadorSession } from "@/lib/ambassadors/session";
 import { prisma } from "@/lib/db";
+import { notifyAfterResponse } from "@/lib/push/send";
 
 const registerSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -41,9 +42,10 @@ export async function POST(request: Request) {
         email,
         passwordHash: await bcrypt.hash(parsed.data.password, 12),
       },
-      select: { id: true, sessionVersion: true },
+      select: { id: true, name: true, sessionVersion: true },
     });
     await setAmbassadorSession(ambassador.id, ambassador.sessionVersion);
+    notifyAfterResponse([{ kind: "ambassadorSignedUp", ambassadorName: ambassador.name }]);
     return NextResponse.json({ success: true }, { status: 201 });
   } catch (err) {
     console.error(err);

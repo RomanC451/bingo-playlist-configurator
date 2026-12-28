@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAmbassadorLanguage } from "@/components/ambassadors/AmbassadorLanguage";
 import { AMBASSADOR_ROUTES } from "@/lib/ambassadors/routes";
+import { forgetPushSubscription } from "@/lib/push/browser";
 
 export function AmbassadorLogoutButton() {
   const router = useRouter();
@@ -14,6 +15,7 @@ export function AmbassadorLogoutButton() {
   async function signOut() {
     setPending(true);
     try {
+      await forgetPushSubscription("/api/ambassador/push");
       await fetch("/api/ambassador/logout", { method: "POST" });
       router.replace(AMBASSADOR_ROUTES.login);
       router.refresh();
