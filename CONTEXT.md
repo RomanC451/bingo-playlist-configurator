@@ -79,6 +79,7 @@ Mapping of a local MP3 file to a **Track** during **SessionAudioUpload**, either
 - Ambassador actions are reviewed in the organizer app before points count. An ambassador score includes every approved action, and the ambassador pages do not show editions.
 - A participant credit must match an imported participant on that edition, and each participant can be credited once.
 - Replacing an edition workbook also requires ambassador verification access, because that replace removes participant credits.
+- Push notifications go to browsers that turned them on. Organizers (the same accounts that can verify ambassadors) get one for a new ambassador signup, a new submitted activity, and an ambassador reaching a checkpoint. An ambassador gets one, in Romanian, when an activity of theirs is approved and when they reach a checkpoint. Each checkpoint (Susținător, Promotor, Ambasador) is announced once per ambassador, even if points later drop and rise again. Signing out removes that browser's subscription.
 - A rejected ambassador must sign in with the existing password before requesting access again. Resetting an ambassador password ends the earlier ambassador sessions.
 
 ## Bootstrap
