@@ -3,6 +3,7 @@ import Link from "next/link";
 import bingoLogo from "../../../public/bingo.png";
 import { AmbassadorHeaderTitle } from "@/components/ambassadors/AmbassadorLanguage";
 import { AmbassadorLogoutButton } from "@/components/ambassadors/AmbassadorLogoutButton";
+import { AMBASSADOR_ROUTES } from "@/lib/ambassadors/routes";
 import { currentAmbassadorId } from "@/lib/ambassadors/session";
 
 export default async function AmbassadorLayout({ children }: { children: React.ReactNode }) {
@@ -20,7 +21,7 @@ export default async function AmbassadorLayout({ children }: { children: React.R
     >
       <header className="bg-[#111111] text-white">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
-          <Link href="/ambassador" className="flex items-center gap-3">
+          <Link href={signedIn ? AMBASSADOR_ROUTES.overview : AMBASSADOR_ROUTES.landing} className="flex items-center gap-3">
             <span className="relative block h-11 w-24 overflow-hidden sm:h-16 sm:w-36">
               <Image
                 src={bingoLogo}

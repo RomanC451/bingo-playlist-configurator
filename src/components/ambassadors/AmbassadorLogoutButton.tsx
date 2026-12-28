@@ -4,6 +4,7 @@ import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAmbassadorLanguage } from "@/components/ambassadors/AmbassadorLanguage";
+import { AMBASSADOR_ROUTES } from "@/lib/ambassadors/routes";
 
 export function AmbassadorLogoutButton() {
   const router = useRouter();
@@ -14,7 +15,7 @@ export function AmbassadorLogoutButton() {
     setPending(true);
     try {
       await fetch("/api/ambassador/logout", { method: "POST" });
-      router.push("/ambassador/login");
+      router.replace(AMBASSADOR_ROUTES.login);
       router.refresh();
     } finally {
       setPending(false);
