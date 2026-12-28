@@ -48,6 +48,51 @@ export async function userCanOrganizeAmbassadors(userId: string, email?: string 
   });
 }
 
+export function organizerRecipients(input: {
+  allowedEmails: string[];
+  candidates: { id: string; email: string | null; managesOldestTeam: boolean }[];
+}) {
+  return input.candidates
+    .filter((candidate) =>
+      organizerAccess({
+        email: candidate.email,
+        allowedEmails: input.allowedEmails,
+        managesOldestTeam: candidate.managesOldestTeam,
+      }),
+    )
+    .map((candidate) => candidate.id);
+}
+
+/** Every account that may verify ambassadors, using the same rule as `userCanOrganizeAmbassadors`. */
+export async function ambassadorOrganizerUserIds(): Promise<string[]> {
+  const allowedEmails = organizerEmails();
+  if (allowedEmails.length > 0) {
+    const users = await prisma.user.findMany({
+      where: { email: { in: allowedEmails, mode: "insensitive" } },
+      select: { id: true, email: true },
+    });
+    return organizerRecipients({
+      allowedEmails,
+      candidates: users.map((user) => ({ ...user, managesOldestTeam: false })),
+    });
+  }
+
+  const oldestTeam = await prisma.team.findFirst({
+    orderBy: { createdAt: "asc" },
+    select: { id: true },
+  });
+  if (!oldestTeam) return [];
+
+  const managers = await prisma.teamMember.findMany({
+    where: { teamId: oldestTeam.id, role: { in: [TeamRole.OWNER, TeamRole.ADMIN] } },
+    select: { user: { select: { id: true, email: true } } },
+  });
+  return organizerRecipients({
+    allowedEmails,
+    candidates: managers.map(({ user }) => ({ ...user, managesOldestTeam: true })),
+  });
+}
+
 export async function requireAmbassadorOrganizer() {
   const authResult = await requireAuth();
   if (authResult.error) return authResult;

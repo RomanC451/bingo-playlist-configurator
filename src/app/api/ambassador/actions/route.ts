@@ -7,6 +7,7 @@ import { isSocialActionType } from "@/lib/ambassadors/scoring";
 import { currentAmbassadorId } from "@/lib/ambassadors/session";
 import { proofHash } from "@/lib/ambassadors/proof-hash";
 import { prisma } from "@/lib/db";
+import { notifyAfterResponse } from "@/lib/push/send";
 
 export async function POST(request: Request) {
   const ambassadorId = await currentAmbassadorId();
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
   try {
     const ambassador = await prisma.ambassador.findUnique({
       where: { id: ambassadorId },
-      select: { status: true, code: true },
+      select: { name: true, status: true, code: true },
     });
     if (!ambassador) return internalError("Sign in as an ambassador.", 401);
     if (ambassador.status !== "APPROVED" || !ambassador.code) {
@@ -79,6 +80,7 @@ export async function POST(request: Request) {
     });
 
     if (!action) return internalError("That screenshot or post link was already submitted.", 409);
+    notifyAfterResponse([{ kind: "activitySubmitted", ambassadorName: ambassador.name, actionType: type }]);
     return NextResponse.json({ id: action.id }, { status: 201 });
   } catch (err) {
     console.error(err);

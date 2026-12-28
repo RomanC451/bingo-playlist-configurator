@@ -38,6 +38,7 @@ model User {
   bingoEditionsUploaded BingoEdition[]
   ambassadorsReviewed   Ambassador[]       @relation("AmbassadorReviewedBy")
   ambassadorActionsReviewed AmbassadorAction[] @relation("AmbassadorActionReviewedBy")
+  pushSubscriptions     PushSubscription[]
 }
 
 model Account {
@@ -435,14 +436,36 @@ model Ambassador {
   reviewNote       String?
   reviewedAt       DateTime?
   reviewedByUserId String?
+  /// Highest checkpoint (level id) already announced, so a checkpoint is notified only once.
+  reachedCheckpoint String?
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
-  reviewedBy User?              @relation("AmbassadorReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
-  actions    AmbassadorAction[]
+  reviewedBy        User?              @relation("AmbassadorReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  actions           AmbassadorAction[]
+  pushSubscriptions PushSubscription[]
 
   @@index([status])
   @@index([reviewedByUserId])
+}
+
+/// A browser web push subscription owned by an organizer (userId) or an ambassador (ambassadorId).
+model PushSubscription {
+  id           String   @id @default(cuid())
+  endpoint     String   @unique
+  p256dh       String
+  auth         String
+  locale       String   @default("en")
+  userId       String?
+  ambassadorId String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user       User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ambassador Ambassador? @relation(fields: [ambassadorId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([ambassadorId])
 }
 
 model AmbassadorAction {
