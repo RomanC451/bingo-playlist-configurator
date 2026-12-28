@@ -50,7 +50,9 @@ Opaque ID stored in the visitor's browser (`localStorage`), not a **User**. Used
 A token-gated public URL (`/guess/[shareToken]`) scoped to one **BingoSession**. Team admins enable, disable, or rotate the token. Playback requires **UploadedAudio** on the heard clip.
 
 ### Ambassador
-A person confirmed by the organizing team to promote an event. Ambassadors sign in at `/ambassador`, choose a unique code, and submit the actions in the ambassador rules. Points come only from approved actions.
+A person confirmed by the organizing team to promote an event. Ambassadors start at `/ambassador`, sign in at `/ambassador/login` (or request access at `/ambassador/register`), choose a unique code, and submit the actions in the ambassador rules. Points come only from approved actions.
+
+The signed-in ambassador pages are one route per tab: `/ambassador/overview`, `/ambassador/ranking`, and `/ambassador/rules`. Browser Back moves between tabs without signing the ambassador out.
 
 ### Ambassador action
 One logged promotion: a share, story repost, own story, own post, reel, or a participant who registered with the ambassador code. Social actions need a screenshot and stay pending until an organizer approves them.

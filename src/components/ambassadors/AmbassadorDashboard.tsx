@@ -1,12 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useId, useRef, useState, type RefObject } from "react";
 import { Check, Copy } from "lucide-react";
 import bingoBanner from "../../../public/bannner.png";
 import { useAmbassadorLanguage } from "@/components/ambassadors/AmbassadorLanguage";
-import { AmbassadorRules } from "@/components/ambassadors/AmbassadorRules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { errorMessageFromBody } from "@/lib/api-errors";
@@ -33,6 +33,7 @@ import {
   type SocialActionType,
   type StarterTaskState,
 } from "@/lib/ambassadors/scoring";
+import { AMBASSADOR_ROUTES, AMBASSADOR_TABS, ambassadorTabForPath, type AmbassadorTab } from "@/lib/ambassadors/routes";
 import { readJsonResponse } from "@/lib/read-json-response";
 
 type Dashboard = {
@@ -74,28 +75,35 @@ type RankingRow = {
 const LEVEL_STOPS = [...AMBASSADOR_LEVELS].sort((a, b) => a.minPoints - b.minPoints);
 const LEVEL_MARKS = [1 / 6, (1 / 6 + 1) / 2, 1] as const;
 
-export function AmbassadorDashboard({ initialTab = "overview" }: { initialTab?: "overview" | "ranking" | "rules" }) {
+type AccountContextValue = {
+  dashboard: Dashboard;
+  setDashboard: (dashboard: Dashboard) => void;
+  load: () => Promise<void>;
+  error: string | null;
+  setError: (error: string | null) => void;
+};
+
+const AccountContext = createContext<AccountContextValue | null>(null);
+
+function useAccount() {
+  const value = useContext(AccountContext);
+  if (!value) throw new Error("useAccount must be used inside AmbassadorAccount");
+  return value;
+}
+
+const TAB_CLASS = "flex min-h-11 items-center justify-center rounded-[18px] px-1 text-center text-xs font-semibold sm:px-3 sm:text-sm";
+
+export function AmbassadorAccount({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const tab = ambassadorTabForPath(usePathname());
   const { lang, copy } = useAmbassadorLanguage();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [freshActionId, setFreshActionId] = useState<string | null>(null);
-  const [gettingStartedOpen, setGettingStartedOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [codeDialogOpen, setCodeDialogOpen] = useState(false);
-  const [activityDialogOpen, setActivityDialogOpen] = useState(false);
-  const [activityType, setActivityType] = useState<SocialActionType>("SHARE_POST");
-  const [proofPreview, setProofPreview] = useState<{ src: string; label: string } | null>(null);
-  const [tab, setTab] = useState<"overview" | "ranking" | "rules">(initialTab);
-  const [ranking, setRanking] = useState<RankingRow[] | null>(null);
-  const [rankingError, setRankingError] = useState<string | null>(null);
 
   async function load() {
     const response = await fetch("/api/ambassador/me");
     if (response.status === 401) {
-      router.push("/ambassador/login");
+      router.replace(AMBASSADOR_ROUTES.login);
       return;
     }
     const body = await readJsonResponse<Dashboard & { error?: string }>(response);
@@ -111,16 +119,68 @@ export function AmbassadorDashboard({ initialTab = "overview" }: { initialTab?: 
     void (async () => {
       await load();
     })();
-    // The dashboard is loaded once when the page opens.
+    // The account layout stays mounted across tab routes, so the dashboard loads once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  if (!dashboard) {
+    return <p className="text-sm text-[#5c564c]">{error ? translateAmbassadorError(error, lang) : copy.loading}</p>;
+  }
+
+  const tabLabels: Record<AmbassadorTab, string> = {
+    overview: copy.overviewTab,
+    ranking: copy.rankingTab,
+    rules: copy.rulesLink,
+  };
+
+  return (
+    <AccountContext.Provider value={{ dashboard, setDashboard, load, error, setError }}>
+      <div className="space-y-4">
+        <div className="rounded-[28px] border border-[#e4d3b4] bg-[linear-gradient(180deg,#fff4c8_0%,#fffaf1_58%)] px-4 py-4 shadow-[0_18px_40px_rgba(28,25,20,0.08)] sm:px-6 sm:py-5">
+          <Image
+            src={bingoBanner}
+            alt={copy.bannerAlt}
+            className="mx-auto h-20 w-auto max-w-full object-contain sm:h-28"
+            priority
+          />
+        </div>
+        <div className="px-1">
+          <h1 className="text-xl font-semibold tracking-tight text-[#2ec4f0] sm:text-3xl">{copy.hello(dashboard.ambassador.name)}</h1>
+        </div>
+
+        <nav
+          aria-label={copy.header}
+          className="grid grid-cols-3 gap-1 rounded-[22px] border border-[#e4d3b4] bg-[#fffaf1] p-1"
+        >
+          {AMBASSADOR_TABS.map((id) => (
+            <Link
+              key={id}
+              href={AMBASSADOR_ROUTES[id]}
+              aria-current={tab === id ? "page" : undefined}
+              className={`${TAB_CLASS} ${tab === id ? "bg-[#d4146a] text-white" : "text-[#3f3a33]"}`}
+            >
+              {tabLabels[id]}
+            </Link>
+          ))}
+        </nav>
+
+        {children}
+      </div>
+    </AccountContext.Provider>
+  );
+}
+
+export function AmbassadorRankingTab() {
+  const router = useRouter();
+  const { lang, copy } = useAmbassadorLanguage();
+  const [ranking, setRanking] = useState<RankingRow[] | null>(null);
+  const [rankingError, setRankingError] = useState<string | null>(null);
+
   async function loadRanking() {
-    setRankingError(null);
     try {
       const response = await fetch("/api/ambassador/ranking");
       if (response.status === 401) {
-        router.push("/ambassador/login");
+        router.replace(AMBASSADOR_ROUTES.login);
         return;
       }
       const body = await readJsonResponse<{ ranking?: RankingRow[]; error?: string }>(response);
@@ -129,15 +189,46 @@ export function AmbassadorDashboard({ initialTab = "overview" }: { initialTab?: 
         return;
       }
       setRanking(body.ranking);
+      setRankingError(null);
     } catch {
       setRankingError(copy.rankingFailed);
     }
   }
 
-  function openTab(next: "overview" | "ranking" | "rules") {
-    setTab(next);
-    if (next === "ranking") void loadRanking();
-  }
+  useEffect(() => {
+    void (async () => {
+      await loadRanking();
+    })();
+    // The ranking reloads each time the ranking route opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <AmbassadorRanking
+      ranking={ranking}
+      error={rankingError}
+      lang={lang}
+      copy={copy}
+      onRetry={() => {
+        setRankingError(null);
+        void loadRanking();
+      }}
+    />
+  );
+}
+
+export function AmbassadorOverview() {
+  const { lang, copy } = useAmbassadorLanguage();
+  const { dashboard, setDashboard, load, error, setError } = useAccount();
+  const [toast, setToast] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [freshActionId, setFreshActionId] = useState<string | null>(null);
+  const [gettingStartedOpen, setGettingStartedOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [codeDialogOpen, setCodeDialogOpen] = useState(false);
+  const [activityDialogOpen, setActivityDialogOpen] = useState(false);
+  const [activityType, setActivityType] = useState<SocialActionType>("SHARE_POST");
+  const [proofPreview, setProofPreview] = useState<{ src: string; label: string } | null>(null);
 
   function openActivity(type: SocialActionType) {
     setActivityType(type);
@@ -166,10 +257,6 @@ export function AmbassadorDashboard({ initialTab = "overview" }: { initialTab?: 
     return () => window.clearTimeout(timer);
   }, [copied]);
 
-  if (!dashboard) {
-    return <p className="text-sm text-[#5c564c]">{error ? translateAmbassadorError(error, lang) : copy.loading}</p>;
-  }
-
   const { ambassador } = dashboard;
   const shareState = socialTaskState(dashboard.actions, SHARE_TASK_TYPES);
   const originalState = socialTaskState(dashboard.actions, ORIGINAL_TASK_TYPES);
@@ -182,70 +269,6 @@ export function AmbassadorDashboard({ initialTab = "overview" }: { initialTab?: 
 
   return (
     <div className="space-y-4">
-      <div className="rounded-[28px] border border-[#e4d3b4] bg-[linear-gradient(180deg,#fff4c8_0%,#fffaf1_58%)] px-4 py-4 shadow-[0_18px_40px_rgba(28,25,20,0.08)] sm:px-6 sm:py-5">
-        <Image
-          src={bingoBanner}
-          alt={copy.bannerAlt}
-          className="mx-auto h-20 w-auto max-w-full object-contain sm:h-28"
-          priority
-        />
-      </div>
-      <div className="px-1">
-        <h1 className="text-xl font-semibold tracking-tight text-[#2ec4f0] sm:text-3xl">{copy.hello(ambassador.name)}</h1>
-      </div>
-
-      <div
-        role="tablist"
-        aria-label={copy.header}
-        className="grid grid-cols-3 gap-1 rounded-[22px] border border-[#e4d3b4] bg-[#fffaf1] p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "overview"}
-          className={`min-h-11 rounded-[18px] px-1 text-xs font-semibold sm:px-3 sm:text-sm ${
-            tab === "overview" ? "bg-[#d4146a] text-white" : "text-[#3f3a33]"
-          }`}
-          onClick={() => openTab("overview")}
-        >
-          {copy.overviewTab}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "ranking"}
-          className={`min-h-11 rounded-[18px] px-1 text-xs font-semibold sm:px-3 sm:text-sm ${
-            tab === "ranking" ? "bg-[#d4146a] text-white" : "text-[#3f3a33]"
-          }`}
-          onClick={() => openTab("ranking")}
-        >
-          {copy.rankingTab}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "rules"}
-          className={`min-h-11 rounded-[18px] px-1 text-xs font-semibold sm:px-3 sm:text-sm ${
-            tab === "rules" ? "bg-[#d4146a] text-white" : "text-[#3f3a33]"
-          }`}
-          onClick={() => openTab("rules")}
-        >
-          {copy.rulesLink}
-        </button>
-      </div>
-
-      {tab === "ranking" ? (
-        <AmbassadorRanking
-          ranking={ranking}
-          error={rankingError}
-          lang={lang}
-          copy={copy}
-          onRetry={() => void loadRanking()}
-        />
-      ) : tab === "rules" ? (
-        <AmbassadorRules />
-      ) : (
-      <>
 
       {ambassador.status === "PENDING" && (
         <p className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm">{copy.pendingSignup}</p>
@@ -532,8 +555,6 @@ export function AmbassadorDashboard({ initialTab = "overview" }: { initialTab?: 
             </ol>
           )}
         </section>
-      )}
-      </>
       )}
 
       {activityDialogOpen && (

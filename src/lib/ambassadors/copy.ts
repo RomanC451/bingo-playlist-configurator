@@ -86,6 +86,13 @@ const ERRORS_RO: Record<string, string> = {
 export const ambassadorCopy = {
   en: {
     header: "Ambassadors",
+    landingTitle: "Become a Bingo Muzical ambassador",
+    landingLead: "Promote the event, earn points for every approved action, and unlock rewards.",
+    landingStepJoin: "Request access and wait for the organizing team to confirm you.",
+    landingStepCode: "Create your ambassador code and share the event.",
+    landingStepScore: "Send screenshots of your actions and follow your points.",
+    openAccount: "Open your account",
+    loadingPage: "Loading…",
     language: "Language",
     english: "English",
     romanian: "Română",
@@ -216,6 +223,13 @@ export const ambassadorCopy = {
   },
   ro: {
     header: "Ambasadori",
+    landingTitle: "Devino ambasador Bingo Muzical",
+    landingLead: "Promovează evenimentul, adună puncte pentru fiecare acțiune aprobată și câștigă recompense.",
+    landingStepJoin: "Cere acces și așteaptă confirmarea echipei de organizare.",
+    landingStepCode: "Creează-ți codul de ambasador și distribuie evenimentul.",
+    landingStepScore: "Trimite capturi de ecran cu acțiunile tale și urmărește-ți punctele.",
+    openAccount: "Deschide contul",
+    loadingPage: "Se încarcă…",
     language: "Limbă",
     english: "English",
     romanian: "Română",
