@@ -194,7 +194,10 @@ test.describe("ambassadors", () => {
     await tabs.getByRole("link", { name: "Regulament" }).click();
     await expect(ambassadorPage).toHaveURL(/\/ambassador\/rules$/);
     await expect(ambassadorPage.getByRole("heading", { name: "Regulamentul ambasadorilor" })).toBeVisible();
-    await expect(ambassadorPage.getByText("Participant înscris cu codul", { exact: true })).toBeVisible();
+    const participantRule = ambassadorPage.getByText("Participant înscris cu codul", { exact: true });
+    await expect(participantRule).toHaveCount(2);
+    await expect(participantRule.nth(0)).toBeVisible();
+    await expect(participantRule.nth(1)).toBeVisible();
     await expect(ambassadorPage.getByText("40 puncte", { exact: true })).toBeVisible();
     await expect(ambassadorPage.getByText("Susținător", { exact: true })).toBeVisible();
     await tabs.getByRole("link", { name: "Prezentare" }).click();
