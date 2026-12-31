@@ -57,7 +57,7 @@ test.describe("ambassadors", () => {
     await ambassadorPage.goto("/ambassador");
     await expect(ambassadorPage.getByRole("heading", { name: "Devino ambasador Bingo Muzical" })).toBeVisible();
     await expect(ambassadorPage.getByRole("link", { name: "Intră în cont" })).toBeVisible();
-    await ambassadorPage.getByRole("link", { name: "Cere acces" }).click();
+    await ambassadorPage.getByRole("link", { name: "Creează cont" }).click();
     await expect(ambassadorPage).toHaveURL(/\/ambassador\/register$/);
     await expect(ambassadorPage.getByRole("heading", { name: "Devino ambasador", exact: true })).toBeVisible();
     await expect(ambassadorPage.getByRole("button", { name: "Română" })).toHaveCount(0);
@@ -65,15 +65,17 @@ test.describe("ambassadors", () => {
     await ambassadorPage.getByLabel("Nume").fill(name);
     await ambassadorPage.getByLabel("Email").fill(email);
     await ambassadorPage.getByLabel("Parolă").fill("testpassword123");
-    await ambassadorPage.getByRole("button", { name: "Cere acces" }).click();
+    await ambassadorPage.getByRole("button", { name: "Creează cont" }).click();
     await expect(ambassadorPage.getByRole("heading", { name: `Salut, ${name}` })).toBeVisible({
       timeout: 15000,
     });
     await expect(ambassadorPage).toHaveURL(/\/ambassador\/overview$/);
     await expect(
       ambassadorPage.getByText("Înscrierea ta așteaptă confirmarea echipei de organizare."),
-    ).toBeVisible();
-    await expect(ambassadorPage.getByRole("heading", { name: "Primii pași" })).toHaveCount(0);
+    ).toHaveCount(0);
+    await expect(ambassadorPage.getByRole("heading", { name: "Primii pași" })).toBeVisible({
+      timeout: 15000,
+    });
     await expect(ambassadorPage.getByRole("heading", { name: "Change password" })).toHaveCount(0);
     await expect(ambassadorPage.getByRole("button", { name: "Ieși din cont" })).toBeVisible();
 
@@ -84,16 +86,8 @@ test.describe("ambassadors", () => {
     await expect(organizerPage.getByRole("heading", { name: "Ambassadors" })).toBeVisible({
       timeout: 15000,
     });
-
-    const signup = organizerPage.locator("li").filter({ hasText: email });
-    await expect(signup.getByText(name)).toBeVisible();
-    await signup.getByRole("button", { name: "Confirm" }).click();
-    await expect(signup).toHaveCount(0, { timeout: 15000 });
-
-    await ambassadorPage.reload();
-    await expect(ambassadorPage.getByRole("heading", { name: "Primii pași" })).toBeVisible({
-      timeout: 15000,
-    });
+    await expect(organizerPage.getByRole("heading", { name: "Signups to confirm" })).toHaveCount(0);
+    await expect(organizerPage.getByRole("button", { name: "Confirm", exact: true })).toHaveCount(0);
     await expect(ambassadorPage.getByLabel("Edition")).toHaveCount(0);
     await expect(ambassadorPage.getByText("Edition", { exact: true })).toHaveCount(0);
     await expect(ambassadorPage.getByText("Creează codul de ambasador")).toBeVisible();
@@ -241,7 +235,7 @@ test.describe("ambassadors", () => {
 
     await page.goto("/ambassador");
     await expect(page.getByRole("heading", { name: "Devino ambasador Bingo Muzical" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Cere acces" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Creează cont" })).toBeVisible();
     await page.getByRole("link", { name: "Intră în cont" }).click();
     await expect(page).toHaveURL(/\/ambassador\/login$/);
     await page.getByLabel("Email").fill(email);
@@ -300,6 +294,7 @@ test.describe("ambassadors", () => {
     await expect(page.getByRole("button", { name: "Română" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "English" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Ieși din cont" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Continuă cu Google" })).toHaveCount(0);
 
     await signInOrganizer(page);
     await page.goto("/editions");

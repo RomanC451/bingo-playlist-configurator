@@ -59,7 +59,7 @@ export default async function AmbassadorLandingPage() {
                 {copy.signIn}
               </Link>
               <Link href={AMBASSADOR_ROUTES.register} className={SECONDARY_LINK}>
-                {copy.requestAccess}
+                {copy.createAccount}
               </Link>
             </>
           )}

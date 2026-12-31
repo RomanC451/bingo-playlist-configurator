@@ -35,12 +35,9 @@ export async function POST(request: Request, context: RouteContext) {
   try {
     const ambassador = await prisma.ambassador.findUnique({
       where: { id },
-      select: { id: true, status: true },
+      select: { id: true },
     });
     if (!ambassador) return internalError("Ambassador not found.", 404);
-    if (ambassador.status !== "APPROVED") {
-      return internalError("Confirm the signup before changing the code.", 409);
-    }
 
     await prisma.ambassador.update({
       where: { id },

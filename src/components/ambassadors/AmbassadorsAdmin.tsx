@@ -83,25 +83,6 @@ export function AmbassadorsAdmin() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function reviewSignup(id: string, status: "APPROVED" | "REJECTED") {
-    setBusyId(id);
-    try {
-      const response = await fetch(`/api/ambassadors/${id}/review`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      const body = await readJsonResponse<{ error?: string }>(response);
-      if (!response.ok) {
-        setError(errorMessageFromBody(body, "Could not review the signup."));
-        return;
-      }
-      await load();
-    } finally {
-      setBusyId(null);
-    }
-  }
-
   async function reviewAction(id: string, status: "APPROVED" | "REJECTED") {
     setBusyId(id);
     try {
@@ -147,8 +128,6 @@ export function AmbassadorsAdmin() {
     }
   }
 
-  const pendingSignups = data?.ambassadors.filter((ambassador) => ambassador.status === "PENDING") ?? [];
-  const reviewedSignups = data?.ambassadors.filter((ambassador) => ambassador.status !== "PENDING") ?? [];
   const pendingActions = data?.pendingActions ?? [];
   const reviewedActions =
     data?.ambassadors.flatMap((ambassador) =>
@@ -156,8 +135,7 @@ export function AmbassadorsAdmin() {
         .filter((action) => action.status !== "PENDING")
         .map((action) => ({ ambassador, action })),
     ) ?? [];
-  const readyAmbassadors =
-    data?.ambassadors.filter((ambassador) => ambassador.status === "APPROVED" && ambassador.code) ?? [];
+  const readyAmbassadors = data?.ambassadors.filter((ambassador) => ambassador.code) ?? [];
   const openParticipants = data?.participants.filter((participant) => !participant.credited) ?? [];
 
   return (
@@ -165,7 +143,7 @@ export function AmbassadorsAdmin() {
       <Breadcrumb className="mb-4" items={[{ label: "Ambassadors" }]} />
       <h1 className="text-2xl font-semibold">Ambassadors</h1>
       <p className="mt-2 text-sm text-zinc-500">
-        Confirm signups, check screenshots, and credit registrations that used an ambassador code.
+        Check screenshots and credit registrations that used an ambassador code.
       </p>
       <PushNotificationsCard
         apiPath="/api/push/subscription"
@@ -201,32 +179,6 @@ export function AmbassadorsAdmin() {
 
       {data && (
         <div className="mt-8 space-y-8">
-          <section>
-            <h2 className="font-medium">Signups to confirm</h2>
-            {pendingSignups.length === 0 ? (
-              <p className="mt-2 text-sm text-zinc-500">No signups waiting.</p>
-            ) : (
-              <ul className="mt-3 space-y-3">
-                {pendingSignups.map((ambassador) => (
-                  <li key={ambassador.id} className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-zinc-950">
-                    <div>
-                      <p className="font-medium">{ambassador.name}</p>
-                      <p className="text-sm text-zinc-500">{ambassador.email}</p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button type="button" disabled={busyId === ambassador.id} onClick={() => void reviewSignup(ambassador.id, "APPROVED")}>
-                        Confirm
-                      </Button>
-                      <Button type="button" variant="outline" disabled={busyId === ambassador.id} onClick={() => void reviewSignup(ambassador.id, "REJECTED")}>
-                        Reject
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
           <section>
             <h2 className="font-medium">Actions to verify</h2>
             {pendingActions.length === 0 ? (
@@ -315,24 +267,8 @@ export function AmbassadorsAdmin() {
           </section>
 
           <section>
-            <h2 className="font-medium">Reviewed signups and actions</h2>
+            <h2 className="font-medium">Reviewed actions</h2>
             <ul className="mt-3 space-y-3">
-              {reviewedSignups.map((ambassador) => (
-                <li key={ambassador.id} className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-zinc-950">
-                  <div>
-                    <p className="font-medium">{ambassador.name}</p>
-                    <p className="text-sm text-zinc-500">{ambassador.status.toLowerCase()}</p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busyId === ambassador.id}
-                    onClick={() => void reviewSignup(ambassador.id, ambassador.status === "APPROVED" ? "REJECTED" : "APPROVED")}
-                  >
-                    {ambassador.status === "APPROVED" ? "Reject signup" : "Confirm signup"}
-                  </Button>
-                </li>
-              ))}
               {reviewedActions.map(({ ambassador, action }) => (
                 <li key={action.id} className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-start sm:justify-between dark:border-zinc-800 dark:bg-zinc-950">
                   <div className="min-w-0 flex-1">
@@ -473,7 +409,7 @@ export function AmbassadorsAdmin() {
                     <div>
                       <p className="font-medium">{ambassador.name}</p>
                       <p className="text-sm text-zinc-500">
-                        {ambassador.code ?? "No code yet"} · {ambassador.status.toLowerCase()}
+                        {ambassador.code ?? "No code yet"}
                         {ambassador.level ? ` · ${ambassador.level}` : ""}
                       </p>
                     </div>
