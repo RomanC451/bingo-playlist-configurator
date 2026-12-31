@@ -14,14 +14,18 @@ import { readJsonResponse } from "@/lib/read-json-response";
 export function AmbassadorLoginForm({
   googleEnabled,
   googleError,
+  defaultEmail = "",
+  defaultPassword = "",
 }: {
   googleEnabled: boolean;
   googleError: boolean;
+  defaultEmail?: string;
+  defaultPassword?: string;
 }) {
   const router = useRouter();
   const { lang, copy } = useAmbassadorLanguage();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(defaultEmail);
+  const [password, setPassword] = useState(defaultPassword);
   const [error, setError] = useState<string | null>(googleError ? copy.googleSignInFailed : null);
   const [pending, setPending] = useState(false);
 

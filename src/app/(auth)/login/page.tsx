@@ -3,6 +3,7 @@ import { Music2 } from "lucide-react";
 import { loginAction } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { organizerLoginDefaults } from "@/lib/dev-login-defaults";
 
 const ERROR_MESSAGES: Record<string, string> = {
   invalid: "Invalid email or password",
@@ -17,6 +18,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const safeCallbackUrl =
     callbackUrl?.startsWith("/") ? callbackUrl : undefined;
   const errorMessage = error ? ERROR_MESSAGES[error] ?? "Sign in failed" : null;
+  const defaults = organizerLoginDefaults();
 
   return (
     <div className="w-full max-w-md">
@@ -57,6 +59,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               required
               autoComplete="email"
               placeholder="you@example.com"
+              defaultValue={defaults.email}
             />
           </div>
           <div className="space-y-2">
@@ -70,6 +73,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               required
               autoComplete="current-password"
               placeholder="••••••••"
+              defaultValue={defaults.password}
             />
           </div>
           <Button type="submit" className="mt-2 w-full">
