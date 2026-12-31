@@ -26,8 +26,8 @@ export function organizerMessage(event: PushEvent, localeValue: string | null | 
       return {
         title: ro ? "Ambasador nou înscris" : "New ambassador signup",
         body: ro
-          ? `${event.ambassadorName} așteaptă confirmarea.`
-          : `${event.ambassadorName} is waiting for confirmation.`,
+          ? `${event.ambassadorName} și-a creat contul.`
+          : `${event.ambassadorName} created an account.`,
         url: ORGANIZER_URL,
         tag: "ambassador-signup",
       };

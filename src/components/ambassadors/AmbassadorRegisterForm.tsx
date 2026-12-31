@@ -63,7 +63,7 @@ export function AmbassadorRegisterForm() {
         </label>
         {error && <p className="text-sm text-red-600">{error}</p>}
         <Button type="submit" className="w-full" disabled={pending}>
-          {pending ? copy.sending : copy.requestAccess}
+          {pending ? copy.sending : copy.createAccount}
         </Button>
       </form>
       <p className="mt-6 text-center text-sm text-zinc-500">

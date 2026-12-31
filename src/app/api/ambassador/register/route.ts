@@ -29,9 +29,6 @@ export async function POST(request: Request) {
 
   try {
     const existing = await prisma.ambassador.findUnique({ where: { email } });
-    if (existing?.status === "REJECTED") {
-      return internalError("That email was not confirmed. Sign in to request access again.", 409);
-    }
     if (existing) {
       return internalError("That email is already registered.", 409);
     }
@@ -41,6 +38,7 @@ export async function POST(request: Request) {
         name: parsed.data.name,
         email,
         passwordHash: await bcrypt.hash(parsed.data.password, 12),
+        status: "APPROVED",
       },
       select: { id: true, name: true, sessionVersion: true },
     });

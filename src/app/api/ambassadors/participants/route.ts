@@ -34,14 +34,14 @@ export async function POST(request: Request) {
     const [ambassador, participant] = await Promise.all([
       prisma.ambassador.findUnique({
         where: { id: parsed.data.ambassadorId },
-        select: { id: true, status: true, code: true },
+        select: { id: true, code: true },
       }),
       prisma.bingoEditionParticipant.findFirst({
         where: { id: parsed.data.participantId, editionId: parsed.data.editionId },
         select: { id: true, name: true, editionId: true },
       }),
     ]);
-    if (!ambassador || ambassador.status !== "APPROVED" || !ambassador.code) {
+    if (!ambassador || !ambassador.code) {
       return internalError("That ambassador is not ready to receive registrations.", 400);
     }
     if (!participant) {

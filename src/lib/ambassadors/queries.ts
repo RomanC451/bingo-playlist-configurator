@@ -73,14 +73,11 @@ export async function ambassadorDashboard(ambassadorId: string) {
   });
   if (!ambassador) return null;
 
-  const actions =
-    ambassador.status === "APPROVED"
-      ? await prisma.ambassadorAction.findMany({
-          where: { ambassadorId },
-          orderBy: { createdAt: "desc" },
-          select: actionSelect,
-        })
-      : [];
+  const actions = await prisma.ambassadorAction.findMany({
+    where: { ambassadorId },
+    orderBy: { createdAt: "desc" },
+    select: actionSelect,
+  });
 
   const points = approvedScore(actions);
   return {
@@ -95,7 +92,6 @@ export async function ambassadorDashboard(ambassadorId: string) {
 
 export async function ambassadorRanking(currentAmbassadorId: string) {
   const ambassadors = await prisma.ambassador.findMany({
-    where: { status: "APPROVED" },
     select: {
       id: true,
       name: true,

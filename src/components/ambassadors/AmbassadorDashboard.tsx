@@ -150,9 +150,7 @@ export function AmbassadorAccount({ children }: { children: React.ReactNode }) {
           <h1 className="text-xl font-semibold tracking-tight text-[#2ec4f0] sm:text-3xl">{copy.hello(dashboard.ambassador.name)}</h1>
         </div>
 
-        {dashboard.ambassador.status === "APPROVED" && (
-          <PushNotificationsCard apiPath="/api/ambassador/push" locale="ro" copy={ambassadorPushCopy} theme="ambassador" />
-        )}
+        <PushNotificationsCard apiPath="/api/ambassador/push" locale="ro" copy={ambassadorPushCopy} theme="ambassador" />
 
         <nav
           aria-label={copy.header}
@@ -266,7 +264,6 @@ export function AmbassadorOverview() {
   const { ambassador } = dashboard;
   const shareState = socialTaskState(dashboard.actions, SHARE_TASK_TYPES);
   const originalState = socialTaskState(dashboard.actions, ORIGINAL_TASK_TYPES);
-  const approved = ambassador.status === "APPROVED";
   const nextLevelName = dashboard.nextLevel ? ambassadorLevelName(dashboard.nextLevel.name, lang) : null;
   const tasksDone = [Boolean(ambassador.code), shareState === "done", originalState === "done"].filter(Boolean).length;
   const gettingStartedComplete = tasksDone === 3;
@@ -276,46 +273,7 @@ export function AmbassadorOverview() {
   return (
     <div className="space-y-4">
 
-      {ambassador.status === "PENDING" && (
-        <p className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm">{copy.pendingSignup}</p>
-      )}
-      {ambassador.status === "REJECTED" && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <p>
-            {copy.rejectedSignup}
-            {ambassador.reviewNote ? ` ${ambassador.reviewNote}` : ""}
-          </p>
-          <Button
-            type="button"
-            className="mt-3"
-            disabled={saving}
-            onClick={() => {
-              void (async () => {
-                setSaving(true);
-                setError(null);
-                try {
-                  const response = await fetch("/api/ambassador/reapply", { method: "POST" });
-                  const body = await readJsonResponse<{ error?: string }>(response);
-                  if (!response.ok) {
-                    setError(errorMessageFromBody(body, "Could not request access again."));
-                    return;
-                  }
-                  await load();
-                } catch {
-                  setError("Could not request access again.");
-                } finally {
-                  setSaving(false);
-                }
-              })();
-            }}
-          >
-            {copy.requestAgain}
-          </Button>
-        </div>
-      )}
-
-      {approved && (
-        <section aria-labelledby="getting-started" className="rounded-[24px] border border-[#e4d3b4] bg-[#fffaf1] px-4 py-2">
+      <section aria-labelledby="getting-started" className="rounded-[24px] border border-[#e4d3b4] bg-[#fffaf1] px-4 py-2">
           <div className="flex items-center justify-between gap-3">
             <h2 id="getting-started" className="text-sm font-semibold">{copy.gettingStarted}</h2>
             {gettingStartedComplete ? (
@@ -360,11 +318,9 @@ export function AmbassadorOverview() {
             />
           </ol>
           )}
-        </section>
-      )}
+      </section>
 
-      {approved && (
-        <section className="overflow-hidden rounded-[28px] border-2 border-[#ff4fa3] bg-[#141414] text-white shadow-[0_22px_50px_rgba(20,20,20,0.28)]">
+      <section className="overflow-hidden rounded-[28px] border-2 border-[#ff4fa3] bg-[#141414] text-white shadow-[0_22px_50px_rgba(20,20,20,0.28)]">
           <div className="h-1.5 bg-[linear-gradient(90deg,#ff4fa3,#ffe14a,#2ec4f0)]" />
           <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:gap-6 sm:p-5">
             <div className="min-w-min flex-1">
@@ -452,13 +408,11 @@ export function AmbassadorOverview() {
               </p>
             </div>
           </div>
-        </section>
-      )}
+      </section>
 
       {error && <p className="text-sm text-red-600">{translateAmbassadorError(error, lang)}</p>}
 
-      {approved && (
-        <section aria-labelledby="activity-history">
+      <section aria-labelledby="activity-history">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h2 id="activity-history" className="text-lg font-semibold tracking-tight">{copy.history}</h2>
             <Button
@@ -560,8 +514,7 @@ export function AmbassadorOverview() {
               })}
             </ol>
           )}
-        </section>
-      )}
+      </section>
 
       {activityDialogOpen && (
       <AddActivityDialog

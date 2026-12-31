@@ -50,7 +50,7 @@ Opaque ID stored in the visitor's browser (`localStorage`), not a **User**. Used
 A token-gated public URL (`/guess/[shareToken]`) scoped to one **BingoSession**. Team admins enable, disable, or rotate the token. Playback requires **UploadedAudio** on the heard clip.
 
 ### Ambassador
-A person confirmed by the organizing team to promote an event. Ambassadors start at `/ambassador`, sign in at `/ambassador/login` (or request access at `/ambassador/register`), choose a unique code, and submit the actions in the ambassador rules. Points come only from approved actions.
+A person who promotes an event. Ambassadors start at `/ambassador`, create an account at `/ambassador/register`, sign in at `/ambassador/login` with a password or Google, choose a unique code, and submit the actions in the ambassador rules. A new account is active immediately. Points come only from approved actions.
 
 The signed-in ambassador pages are one route per tab: `/ambassador/overview`, `/ambassador/ranking`, and `/ambassador/rules`. Browser Back moves between tabs without signing the ambassador out.
 
@@ -75,12 +75,14 @@ Mapping of a local MP3 file to a **Track** during **SessionAudioUpload**, either
 - **ClipGuess** public audio streams require a valid share token and guest id; uploaded audio is proxied through the app (S3 bucket stays private).
 - Team join is admin-only: add member by email (no accept flow).
 - **Ambassador** accounts are separate from team users. An ambassador session cannot open the organizer app, and a team session cannot open the ambassador pages.
-- Ambassador verification is limited to owners and admins of the first team. Set `AMBASSADOR_ORGANIZER_EMAILS` to allow only those accounts instead. Creating another team does not grant verification access.
+- Ambassador action review is limited to owners and admins of the first team. Set `AMBASSADOR_ORGANIZER_EMAILS` to allow only those accounts instead. Creating another team does not grant review access.
+- Anyone can create an ambassador account. Organizers do not approve signups.
 - Ambassador actions are reviewed in the organizer app before points count. An ambassador score includes every approved action, and the ambassador pages do not show editions.
 - A participant credit must match an imported participant on that edition, and each participant can be credited once.
-- Replacing an edition workbook also requires ambassador verification access, because that replace removes participant credits.
-- Push notifications go to browsers that turned them on. Organizers (the same accounts that can verify ambassadors) get one for a new ambassador signup, a new submitted activity, and an ambassador reaching a checkpoint. An ambassador gets one, in Romanian, when an activity of theirs is approved and when they reach a checkpoint. Each checkpoint (Susținător, Promotor, Ambasador) is announced once per ambassador, even if points later drop and rise again. Signing out removes that browser's subscription.
-- A rejected ambassador must sign in with the existing password before requesting access again. Resetting an ambassador password ends the earlier ambassador sessions.
+- Replacing an edition workbook also requires ambassador review access, because that replace removes participant credits.
+- Push notifications go to browsers that turned them on. Organizers (the same accounts that can review ambassador actions) get one for a new ambassador signup, a new submitted activity, and an ambassador reaching a checkpoint. An ambassador gets one, in Romanian, when an activity of theirs is approved and when they reach a checkpoint. Each checkpoint (Susținător, Promotor, Ambasador) is announced once per ambassador, even if points later drop and rise again. Signing out removes that browser's subscription.
+- Resetting an ambassador password ends the earlier ambassador sessions.
+- Google sign-in for ambassadors uses `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` and a separate callback from organizer login. An organizer Google session does not sign an ambassador in, and an ambassador Google session does not sign an organizer in.
 
 ## Bootstrap
 

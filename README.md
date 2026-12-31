@@ -49,6 +49,17 @@ IAM user policy must allow object keys under `sessions/{sessionId}/tracks/{clipI
 
 Replace `YOUR_BUCKET` with your bucket name.
 
+## Google sign-in (optional)
+
+Organizer login and ambassador login share `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`. When either key is missing, the ambassador login page hides the Google button.
+
+Add both redirect URIs on the Google OAuth client:
+
+- `{origin}/api/auth/callback/google` for organizers
+- `{origin}/api/ambassador/google/callback` for ambassadors
+
+An ambassador Google sign-in finds or creates the ambassador for that verified email and sets only the ambassador session cookie. It does not create an organizer session.
+
 ## Push notifications (optional)
 
 Organizers and ambassadors can turn on browser push notifications (organizers on the Ambassadors page, ambassadors on their overview). To enable sending, set:

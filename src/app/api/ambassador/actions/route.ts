@@ -37,11 +37,11 @@ export async function POST(request: Request) {
   try {
     const ambassador = await prisma.ambassador.findUnique({
       where: { id: ambassadorId },
-      select: { name: true, status: true, code: true },
+      select: { name: true, code: true },
     });
     if (!ambassador) return internalError("Sign in as an ambassador.", 401);
-    if (ambassador.status !== "APPROVED" || !ambassador.code) {
-      return internalError("Confirm your signup and choose a code before adding an action.", 403);
+    if (!ambassador.code) {
+      return internalError("Choose a code before adding an action.", 403);
     }
 
     const edition = await latestEdition();
