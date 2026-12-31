@@ -11,11 +11,17 @@ import { translateAmbassadorError } from "@/lib/ambassadors/copy";
 import { AMBASSADOR_ROUTES } from "@/lib/ambassadors/routes";
 import { readJsonResponse } from "@/lib/read-json-response";
 
-export function AmbassadorLoginForm() {
+export function AmbassadorLoginForm({
+  defaultEmail = "",
+  defaultPassword = "",
+}: {
+  defaultEmail?: string;
+  defaultPassword?: string;
+}) {
   const router = useRouter();
   const { lang, copy } = useAmbassadorLanguage();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(defaultEmail);
+  const [password, setPassword] = useState(defaultPassword);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
